@@ -1,0 +1,48 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "openpoker",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-31",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  "vars": {
+    "ENVIRONMENT": "production",
+    "INITIAL_CHIPS": "1000",
+    "SIGNUP_CODE": "",
+    "SESSION_TTL_DAYS": "30",
+    "DEFAULT_ACTION_TIMEOUT_MS": "30000",
+    "DEFAULT_NEXT_HAND_DELAY_MS": "5000",
+    "DAILY_CLAIM_THRESHOLD": "100",
+    "DAILY_CLAIM_AMOUNT": "200",
+    "ALLOWED_ORIGINS": "*"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "openpoker-db",
+      "database_id": "2046b6de-9e1b-4eff-bb45-086db51c9243",
+      "migrations_dir": "./migrations"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "TABLES",
+        "class_name": "PokerTableDO"
+      },
+      {
+        "name": "AUTH",
+        "class_name": "AuthDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["PokerTableDO", "AuthDO"]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+# Copy to .dev.vars for local overrides (never commit .dev.vars)
+# SIGNUP_CODE=
+# ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+# INITIAL_CHIPS=1000
+# DAILY_CLAIM_THRESHOLD=100
+# DAILY_CLAIM_AMOUNT=200
