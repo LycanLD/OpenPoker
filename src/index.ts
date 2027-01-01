@@ -50,6 +50,7 @@ import type { TableConfig, TableSummary } from "./poker/types";
 
 export { AuthDO } from "./do/AuthDO";
 export { PokerTableDO } from "./do/PokerTableDO";
+export { WebPokerDO } from "./do/WebPokerDO";
 
 const PASSWORD_ITERATIONS = 100_000;
 const TABLE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -93,6 +94,13 @@ function authStub(env: Env) {
     return env.AUTH.getByName("global");
   }
   return env.AUTH.get(env.AUTH.idFromName("global"));
+}
+
+function webGameStub(env: Env) {
+  if (typeof env.WEB_GAME.getByName === "function") {
+    return env.WEB_GAME.getByName("global");
+  }
+  return env.WEB_GAME.get(env.WEB_GAME.idFromName("global"));
 }
 
 function isUniqueError(error: unknown): boolean {
@@ -828,6 +836,19 @@ async function handleHistory(request: Request, env: Env, tableIdValue: string): 
   return jsonResponse({ hands });
 }
 
+async function handleWebGameSocket(request: Request, env: Env): Promise<Response> {
+  const upgrade = request.headers.get("Upgrade");
+  if (!upgrade || upgrade.toLowerCase() !== "websocket") {
+    throw new ApiError(426, "UPGRADE_REQUIRED", "Expected a WebSocket upgrade request.");
+  }
+  try {
+    return await webGameStub(env).fetch(request);
+  } catch (error) {
+    console.error("Web game WebSocket failed:", error);
+    throw new ApiError(502, "WEB_GAME_UNAVAILABLE", "The web game table server is unavailable.");
+  }
+}
+
 async function handleWebSocket(request: Request, env: Env, tableIdValue: string): Promise<Response> {
   const auth = await requireAuth(request, env);
   const table = await getTableRowOrThrow(env, tableIdValue);
@@ -861,11 +882,14 @@ async function route(request: Request, env: Env): Promise<Response> {
   const method = request.method.toUpperCase();
   const segments = url.pathname.split("/").filter((segment) => segment.length > 0);
 
-  if (method === "GET" && url.pathname === "/") {
-    return jsonResponse(SERVICE_INFO);
+  if (method === "GET" && (url.pathname === "/" || url.pathname === "/app")) {
+    return Response.redirect(new URL("/app/", url).toString(), 302);
   }
   if (method === "GET" && url.pathname === "/health") {
     return handleHealth(env);
+  }
+  if (method === "GET" && url.pathname === "/api/web-game/ws") {
+    return handleWebGameSocket(request, env);
   }
 
   if (segments[0] !== "api") throw new ApiError(404, "NOT_FOUND", "Route not found.");

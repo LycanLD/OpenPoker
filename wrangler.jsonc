@@ -8,6 +8,11 @@
     "enabled": true,
     "head_sampling_rate": 1
   },
+  "assets": {
+    "directory": "./web/client/dist",
+    "base_path": "/app",
+    "binding": "ASSETS"
+  },
   "vars": {
     "ENVIRONMENT": "production",
     "INITIAL_CHIPS": "1000",
@@ -36,6 +41,10 @@
       {
         "name": "AUTH",
         "class_name": "AuthDO"
+      },
+      {
+        "name": "WEB_GAME",
+        "class_name": "WebPokerDO"
       }
     ]
   },
@@ -43,6 +52,10 @@
     {
       "tag": "v1",
       "new_sqlite_classes": ["PokerTableDO", "AuthDO"]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["WebPokerDO"]
     }
   ]
 }

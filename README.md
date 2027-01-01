@@ -9,6 +9,31 @@ Play-money Texas Hold'em backend for a small group of friends. Built for Cloudfl
 
 Deployed endpoint target: `https://openpoker.tranlongdo2506.workers.dev`
 
+
+## Browser game at `/app`
+
+The multiplayer browser game from the `poker-web-app` branch is served at:
+
+- `https://openpoker.tranlongdo2506.workers.dev/app/`
+- `https://openpoker.tranlongdo2506.workers.dev/` redirects to `/app/`
+
+It includes the Vietnamese-ready lobby/table UI, 30-second turn timer, bot AI, room codes, and reconnect flow. Its transport was changed from Node/Socket.IO to a native WebSocket handled by the `WebPokerDO` Durable Object:
+
+- WebSocket endpoint: `/api/web-game/ws`
+- Static client source: `web/client/`
+- Legacy room/game logic: `web/server/` (`roomManager.js`, `gameEngine.js`, `potManager.js`, `botAI.js`, `deck.js`)
+- Worker/DO bridge: `src/do/WebPokerDO.ts`
+
+The web game is intentionally separate from the account/wallet backend. It uses display names and in-memory rooms. Because it runs in one Durable Object without persistence, active rooms are lost if that object is evicted or the Worker is redeployed. The REST account API and D1 wallet ledger remain available under `/api/`.
+
+Build and deploy both the web game and Worker:
+
+```bash
+npm run build:web   # installs client deps + builds to web/client/dist
+npm run deploy      # builds web + runs wrangler deploy
+npm run test:web    # legacy game-engine tests
+```
+
 ## Architecture
 
 ```text
