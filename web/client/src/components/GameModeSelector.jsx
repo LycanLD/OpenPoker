@@ -68,15 +68,19 @@ function ModeVisual({ mode }) {
 
   if (mode === 'xidach') {
     return (
-      <div className="relative h-[72px] w-[132px]">
-        <BackCard className="absolute right-2 bottom-0 rotate-[8deg]" />
-        <BackCard className="absolute right-5 bottom-1 rotate-[2deg]" />
-        <BackCard className="absolute right-8 bottom-2 -rotate-[4deg]" />
-        <div className="absolute left-1 top-1 -rotate-[15deg]">
+      <div className="relative h-[80px] w-[152px]">
+        <div className="absolute left-0 top-2 -rotate-[16deg]">
           <PlayingCard card="As" size="sm" />
         </div>
-        <div className="absolute left-10 top-1 rotate-[10deg]">
+        <div className="absolute left-7 top-1 rotate-[8deg]">
           <PlayingCard card="Kh" size="sm" />
+        </div>
+
+        <div className="absolute right-0 top-0 h-[76px] w-[64px] rotate-[14deg]">
+          <div className="card-back-pattern absolute left-1 top-0 h-[62px] w-[44px] -rotate-[4deg] rounded-[5px] border border-white/70 shadow-[0_6px_14px_rgba(0,0,0,.45)]" />
+          <div className="card-back-pattern absolute left-3 top-0 h-[62px] w-[44px] rotate-[3deg] rounded-[5px] border border-white/80 shadow-[0_6px_14px_rgba(0,0,0,.45)]" />
+          <div className="card-back-pattern absolute left-0 top-2 h-[62px] w-[44px] rounded-[5px] border border-white/75 shadow-[0_8px_16px_rgba(0,0,0,.5)]" />
+          <div className="card-back-pattern absolute left-1 top-[54px] h-[58px] w-[42px] -rotate-[16deg] rounded-[5px] border border-white/85 shadow-[0_6px_14px_rgba(0,0,0,.45)]" />
         </div>
       </div>
     );

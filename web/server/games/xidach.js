@@ -4,7 +4,7 @@ const { createPlayer } = require('../gameEngine');
 const MAX_SEATS = 6;
 const STARTING_CHIPS = 1000;
 const BET_AMOUNT = 50;
-const STAGES = { WAITING: 'WAITING', PLAYING: 'PLAYING', SHOWDOWN: 'SHOWDOWN' };
+const STAGES = { WAITING: 'WAITING', PLAYING: 'PLAYING', REVEAL: 'REVEAL', SHOWDOWN: 'SHOWDOWN' };
 
 function createGameState(options = {}) {
   return {
@@ -36,6 +36,18 @@ function findNextSeat(seats, fromIndex, predicate, direction = 1) {
     const idx = (((fromIndex + step * direction) % total) + total) % total;
     const player = seats[idx];
     if (player && predicate(player, idx)) return idx;
+  }
+  return null;
+}
+
+function findActiveFrom(game, startSeat, includeStart) {
+  const direction = game.turnDirection || 1;
+  const total = game.seats.length;
+  const startStep = includeStart ? 0 : 1;
+  for (let step = startStep; step < total + startStep; step += 1) {
+    const idx = (((startSeat + step * direction) % total) + total) % total;
+    const p = game.seats[idx];
+    if (p && p.inHand && p.xdStatus === 'playing' && !p.folded) return idx;
   }
   return null;
 }
@@ -103,6 +115,21 @@ function compareHands(a, b) {
 
 function currentDealer(game) {
   return game.dealerSeatIndex !== null ? game.seats[game.dealerSeatIndex] : null;
+}
+
+function beginReveal(game) {
+  const dealer = currentDealer(game);
+  if (!dealer || !dealer.inHand) {
+    for (const p of getSeatedPlayers(game)) p.revealed = Boolean(p.inHand);
+    finishHand(game);
+    return;
+  }
+  game.stage = STAGES.REVEAL;
+  game.currentTurnSeatIndex = game.dealerSeatIndex;
+  for (const p of getSeatedPlayers(game)) {
+    p.revealed = false;
+  }
+  dealer.lastAction = 'Lật bài';
 }
 
 function finishHand(game) {
@@ -189,6 +216,9 @@ function finishHand(game) {
     results[0].outcome = dealerNet >= 0 ? 'win' : 'lose';
     results[0].net = dealerNet;
   }
+  for (const p of getSeatedPlayers(game)) {
+    if (p.inHand) p.revealed = true;
+  }
   game.pot = 0;
   game.currentTurnSeatIndex = null;
   game.stage = STAGES.SHOWDOWN;
@@ -202,28 +232,17 @@ function finishHand(game) {
   return game.showdownResult;
 }
 
-function dealerPlayAndSettle(game) {
-  const dealer = currentDealer(game);
-  if (!dealer) return finishHand(game);
-  while (evaluateHand(dealer.holeCards).total < 16 && dealer.holeCards.length < 5) {
-    if (game.deck.length === 0) break;
-    dealer.holeCards.push(dealCards(game.deck, 1)[0]);
-  }
-  const hand = evaluateHand(dealer.holeCards);
-  dealer.lastAction = hand.bust ? 'Quắc' : hand.label;
-  return finishHand(game);
-}
-
 function advanceTurn(game) {
   const direction = game.turnDirection || 1;
+  const from = game.currentTurnSeatIndex === null ? game.dealerSeatIndex : game.currentTurnSeatIndex;
   const nextSeat = findNextSeat(
     game.seats,
-    game.currentTurnSeatIndex === null ? game.dealerSeatIndex : game.currentTurnSeatIndex,
-    (p, idx) => idx !== game.dealerSeatIndex && p.inHand && p.xdStatus === 'playing' && !p.folded,
+    from,
+    (p) => p.inHand && p.xdStatus === 'playing' && !p.folded,
     direction
   );
   if (nextSeat === null) {
-    dealerPlayAndSettle(game);
+    beginReveal(game);
     return;
   }
   game.currentTurnSeatIndex = nextSeat;
@@ -249,6 +268,7 @@ function startNewHand(game, rng = secureRandom) {
     p.totalContribution = 0;
     p.folded = false;
     p.allIn = false;
+    p.revealed = false;
     p.lastAction = null;
     p.inHand = p.chips > 0;
     p.xdStatus = p.inHand ? 'playing' : 'out';
@@ -275,6 +295,10 @@ function startNewHand(game, rng = secureRandom) {
     p.totalContribution = bet;
     game.pot += bet;
     p.lastAction = `Cược ${bet}`;
+  }
+
+  for (const p of game.seats) {
+    if (!p || !p.inHand) continue;
     const hand = evaluateHand(p.holeCards);
     if (hand.kind === 'xibang' || hand.kind === 'xidach') {
       p.xdStatus = 'done';
@@ -282,37 +306,79 @@ function startNewHand(game, rng = secureRandom) {
     }
   }
 
-  const dealer = currentDealer(game);
-  const dealerHand = dealer ? evaluateHand(dealer.holeCards) : null;
-  if (dealerHand && (dealerHand.kind === 'xibang' || dealerHand.kind === 'xidach')) {
-    finishHand(game);
-    return { ok: true };
+  const firstSeat = findActiveFrom(game, game.dealerSeatIndex, true);
+  if (firstSeat === null) {
+    beginReveal(game);
+  } else {
+    game.currentTurnSeatIndex = firstSeat;
   }
-
-  advanceTurn(game);
   return { ok: true };
 }
 
 function getValidActions(game, playerId) {
-  if (game.stage !== STAGES.PLAYING || game.currentTurnSeatIndex === null) return null;
-  const player = game.seats[game.currentTurnSeatIndex];
-  if (!player || player.id !== playerId || !player.inHand || player.folded) return null;
-  const hand = evaluateHand(player.holeCards);
-  return {
-    type: 'xidach',
-    canHit: player.holeCards.length < 5,
-    canStand: hand.total >= 16 && hand.total <= 21,
-    total: hand.total,
-    cardCount: player.holeCards.length,
-    bet: player.totalContribution,
-  };
+  if (game.stage === STAGES.PLAYING && game.currentTurnSeatIndex !== null) {
+    const player = game.seats[game.currentTurnSeatIndex];
+    if (!player || player.id !== playerId || !player.inHand || player.folded || player.xdStatus !== 'playing') {
+      return null;
+    }
+    const hand = evaluateHand(player.holeCards);
+    return {
+      type: 'xidach',
+      canHit: player.holeCards.length < 5,
+      canStand: hand.total >= 16 && hand.total <= 21,
+      total: hand.total,
+      cardCount: player.holeCards.length,
+      bet: player.totalContribution,
+      isDealer: player.seatIndex === game.dealerSeatIndex,
+    };
+  }
+  if (game.stage === STAGES.REVEAL) {
+    const dealer = currentDealer(game);
+    if (!dealer || dealer.id !== playerId) return null;
+    const targets = getSeatedPlayers(game)
+      .filter((p) => p.inHand && p.seatIndex !== game.dealerSeatIndex && !p.revealed)
+      .map((p) => ({ id: p.id, name: p.name, seatIndex: p.seatIndex }));
+    return {
+      type: 'xidach-reveal',
+      targets,
+      canRevealSelf: dealer.inHand && !dealer.revealed && targets.length === 0,
+    };
+  }
+  return null;
 }
 
-function applyAction(game, playerId, action) {
+function applyAction(game, playerId, action, amount = 0, extra = {}) {
   const valid = getValidActions(game, playerId);
   if (!valid) return { ok: false, error: 'Không phải lượt hành động của bạn.' };
-  const player = game.seats[game.currentTurnSeatIndex];
   const normalized = String(action || '').toLowerCase();
+
+  if (valid.type === 'xidach-reveal') {
+    const dealer = currentDealer(game);
+    if (normalized === 'reveal_self') {
+      if (!valid.canRevealSelf) {
+        return { ok: false, error: 'Hãy lật bài của tất cả nhà con trước.' };
+      }
+      if (dealer) {
+        dealer.revealed = true;
+        dealer.lastAction = 'Lật bài';
+      }
+      finishHand(game);
+      return { ok: true };
+    }
+    if (normalized.startsWith('reveal:')) {
+      const targetId = String(action).slice(7);
+      const target = game.seats.find((p) => p && p.id === targetId);
+      if (!target || !target.inHand || target.seatIndex === game.dealerSeatIndex || target.revealed) {
+        return { ok: false, error: 'Không thể lật bài người chơi này.' };
+      }
+      target.revealed = true;
+      target.lastAction = 'Đã lật';
+      return { ok: true };
+    }
+    return { ok: false, error: 'Hành động lật bài không hợp lệ.' };
+  }
+
+  const player = game.seats[game.currentTurnSeatIndex];
 
   if (normalized === 'hit' || normalized === 'draw' || normalized === 'rut') {
     if (!valid.canHit) return { ok: false, error: 'Bạn đã có tối đa 5 lá bài.' };
@@ -321,14 +387,14 @@ function applyAction(game, playerId, action) {
     const hand = evaluateHand(player.holeCards);
     if (hand.bust) {
       player.xdStatus = 'done';
-      player.lastAction = 'Quắc';
+      player.lastAction = 'Dằn';
       advanceTurn(game);
     } else if (player.holeCards.length >= 5) {
       player.xdStatus = 'done';
-      player.lastAction = hand.label;
+      player.lastAction = 'Dằn';
       advanceTurn(game);
     } else {
-      player.lastAction = `Rút (${hand.label})`;
+      player.lastAction = 'Rút';
     }
     return { ok: true };
   }
@@ -338,7 +404,7 @@ function applyAction(game, playerId, action) {
     if (hand.total < 16) return { ok: false, error: 'Bạn cần ít nhất 16 điểm mới được dằn.' };
     if (hand.total > 21) return { ok: false, error: 'Bài đã quắc.' };
     player.xdStatus = 'done';
-    player.lastAction = `Dằn ${hand.total}`;
+    player.lastAction = 'Dằn';
     advanceTurn(game);
     return { ok: true };
   }
@@ -349,6 +415,12 @@ function applyAction(game, playerId, action) {
 function decideBotAction(game, botId) {
   const valid = getValidActions(game, botId);
   if (!valid) return null;
+  if (valid.type === 'xidach-reveal') {
+    if (valid.targets.length > 0) {
+      return { action: `reveal:${valid.targets[0].id}` };
+    }
+    return valid.canRevealSelf ? { action: 'reveal_self' } : null;
+  }
   if (valid.total < 16 || !valid.canStand) {
     return valid.canHit ? { action: 'hit' } : { action: 'stand' };
   }
@@ -363,18 +435,40 @@ function getTimeoutAction(game, playerId) {
 
 function removePlayer(game, player) {
   if (!player) return;
-  if (game.stage !== STAGES.PLAYING) {
+  if (game.stage === STAGES.WAITING || game.stage === STAGES.SHOWDOWN) {
     player.inHand = false;
     return;
   }
+  const wasDealer = player.seatIndex === game.dealerSeatIndex;
   const wasTurn = game.currentTurnSeatIndex === player.seatIndex;
   player.inHand = false;
   player.folded = true;
   player.xdStatus = 'out';
+  if (wasDealer) {
+    const candidates = getSeatedPlayers(game).filter((p) => p.inHand);
+    if (candidates.length === 0) {
+      finishHand(game);
+      return;
+    }
+    game.dealerSeatIndex = candidates[0].seatIndex;
+  }
+  if (game.stage === STAGES.REVEAL) {
+    const dealer = currentDealer(game);
+    if (!dealer) {
+      finishHand(game);
+      return;
+    }
+    game.currentTurnSeatIndex = game.dealerSeatIndex;
+    const remainingTargets = getSeatedPlayers(game).filter(
+      (p) => p.inHand && p.seatIndex !== game.dealerSeatIndex && !p.revealed
+    );
+    if (remainingTargets.length === 0 && dealer.revealed) finishHand(game);
+    return;
+  }
   if (wasTurn) {
     advanceTurn(game);
-  } else if (!game.seats.some((p, idx) => p && idx !== game.dealerSeatIndex && p.inHand && p.xdStatus === 'playing')) {
-    dealerPlayAndSettle(game);
+  } else if (findActiveFrom(game, game.currentTurnSeatIndex ?? game.dealerSeatIndex, true) === null) {
+    beginReveal(game);
   }
 }
 
@@ -385,7 +479,8 @@ function serializeRoomForPlayer(room, recipientPlayerId) {
   const seats = game.seats.map((p) => {
     if (!p) return null;
     const isSelf = p.id === recipientPlayerId;
-    const showCards = isSelf || revealAll;
+    const isDealer = p.seatIndex === game.dealerSeatIndex;
+    const showCards = isSelf || revealAll || Boolean(p.revealed);
     const hand = showCards ? evaluateHand(p.holeCards) : null;
     const result = resultsById.get(p.id);
     return {
@@ -407,8 +502,9 @@ function serializeRoomForPlayer(room, recipientPlayerId) {
       handValue: hand ? hand.total : null,
       handLabel: hand ? hand.label : null,
       handKind: hand ? hand.kind : null,
+      revealed: Boolean(p.revealed),
       isHost: p.id === room.hostId,
-      isDealer: p.seatIndex === game.dealerSeatIndex,
+      isDealer,
       isWinner: Boolean(result && result.outcome === 'win' && !result.isDealer),
       result: result || null,
     };
@@ -427,6 +523,7 @@ function serializeRoomForPlayer(room, recipientPlayerId) {
     betAmount: game.betAmount,
     pot: game.pot,
     dealerSeatIndex: game.dealerSeatIndex,
+    dealerPlayerId: currentDealer(game)?.id || null,
     turnDirection: game.turnDirection || 1,
     currentTurnSeatIndex: game.currentTurnSeatIndex,
     currentTurnPlayerId: activeTurnPlayer ? activeTurnPlayer.id : null,

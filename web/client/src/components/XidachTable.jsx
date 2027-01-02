@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Coins, Hand, PlusCircle } from 'lucide-react';
+import { Coins, Eye, Hand, PlusCircle } from 'lucide-react';
 import TopBar from './TopBar';
 import PlayingCard from './PlayingCard';
 import GameTableSurface from './GameTableSurface';
@@ -25,7 +25,7 @@ function useNextHandSeconds(gameState, serverOffsetMs) {
   return seconds;
 }
 
-function CardsRow({ seat, isSelf }) {
+function CardsRow({ seat, isSelf, animate = true }) {
   const count = seat.holeCards?.length ?? seat.cardCount ?? 0;
   if (!count) return null;
   const cardSize = seat.isDealer || isSelf ? 'sm' : 'xs';
@@ -38,7 +38,7 @@ function CardsRow({ seat, isSelf }) {
           faceDown={!seat.holeCards}
           size={cardSize}
           highlight={Boolean(seat.isWinner)}
-          animateDeal
+          animateDeal={animate}
           dealDelay={idx * 60}
         />
       ))}
@@ -46,15 +46,78 @@ function CardsRow({ seat, isSelf }) {
   );
 }
 
-function SeatCard({ seat, isSelf, isActive }) {
+function DeckBack({ className = '' }) {
+  return (
+    <div
+      className={`card-back-pattern h-12 w-9 rounded-[5px] border border-white/75 shadow-[0_6px_14px_rgba(0,0,0,.45)] ${className}`}
+    />
+  );
+}
+
+function SeatCard({
+  seat,
+  isSelf,
+  isActive,
+  stage,
+  viewerIsDealer,
+  canReveal,
+  canRevealSelf,
+  onReveal,
+}) {
   const { t, language } = useSettings();
   const result = seat.result;
+  const inReveal = stage === 'REVEAL';
+
+  let cardsArea = null;
+  if (inReveal && !seat.revealed && !seat.isDealer && viewerIsDealer && canReveal) {
+    cardsArea = (
+      <button
+        type="button"
+        onClick={() => onReveal(`reveal:${seat.id}`)}
+        className="group flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 transition hover:bg-white/[0.04]"
+        aria-label={`${t('xidachReveal')} ${seat.name}`}
+      >
+        <div className="relative h-12 w-10 transition-transform duration-150 group-hover:-translate-y-0.5">
+          <DeckBack className="absolute left-1 top-0 rotate-6 opacity-70" />
+          <DeckBack className="absolute left-0 top-0 -rotate-3" />
+        </div>
+        <span className="inline-flex items-center gap-1 text-[9px] font-medium text-sky-200">
+          <Eye className="size-3" />
+          {t('xidachReveal')}
+        </span>
+      </button>
+    );
+  } else if (inReveal && seat.isDealer && !seat.revealed && viewerIsDealer && canRevealSelf) {
+    cardsArea = (
+      <div className="flex flex-col items-center gap-1">
+        <CardsRow seat={seat} isSelf={isSelf} animate={false} />
+        <button
+          type="button"
+          onClick={() => onReveal('reveal_self')}
+          className="inline-flex items-center gap-1 rounded-full border border-sky-300/35 bg-sky-500/15 px-2 py-0.5 text-[9px] font-semibold text-sky-100 transition hover:bg-sky-500/25"
+        >
+          <Eye className="size-3" />
+          {t('xidachRevealSelf')}
+        </button>
+      </div>
+    );
+  } else if (inReveal && !seat.revealed && !isSelf) {
+    cardsArea = (
+      <div className="flex min-h-[44px] flex-col items-center justify-center gap-0.5">
+        <CardsRow seat={seat} isSelf={false} animate={false} />
+        <span className="text-[9px] text-[#7c92af]">{t('xidachUnrevealed')}</span>
+      </div>
+    );
+  } else {
+    cardsArea = <CardsRow seat={seat} isSelf={isSelf} />;
+  }
+
   return (
     <div
       className={`relative flex w-28 flex-col items-center gap-1.5 rounded-xl border bg-[#071120]/92 px-2 py-2 shadow-[0_10px_30px_rgba(0,0,0,.4)] backdrop-blur transition sm:w-36 ${
         seat.isWinner
           ? 'border-[#60a5fa]/75 ring-1 ring-[#60a5fa]/35'
-          : isActive
+          : isActive && stage === 'PLAYING'
             ? 'border-emerald-300/70 ring-1 ring-emerald-300/30'
             : seat.isDealer
               ? 'border-emerald-300/40'
@@ -62,13 +125,16 @@ function SeatCard({ seat, isSelf, isActive }) {
       } ${!seat.inHand ? 'opacity-60' : ''}`}
     >
       <div className="flex w-full items-center justify-between gap-1.5 text-[10px] sm:text-[11px]">
-        <span className="truncate font-semibold text-[#eef4fc]">{seat.name}</span>
+        <span className="truncate font-semibold text-[#eef4fc]">
+          {seat.name}
+          {seat.isDealer ? ' 👑' : ''}
+        </span>
         <span className="shrink-0 rounded-full border border-[#7fb3ff]/25 bg-[#0c1b33] px-1.5 py-0.5 font-mono text-[9px] text-[#9ecbff] sm:text-[10px]">
           {formatNumber(seat.chips, language)}
         </span>
       </div>
 
-      <CardsRow seat={seat} isSelf={isSelf} />
+      {cardsArea}
 
       <div className="flex w-full items-center justify-between gap-1 text-[9px] text-[#8ea3bf] sm:text-[10px]">
         <span className="truncate">
@@ -85,8 +151,14 @@ function SeatCard({ seat, isSelf, isActive }) {
             {formatNumber(seat.currentBet, language)}
           </span>
         )}
-        {seat.handLabel && (
-          <span className="rounded-full border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-semibold text-[#dbeafe]">
+        {seat.handLabel && (seat.revealed || stage === 'SHOWDOWN' || isSelf) && (
+          <span
+            className={`rounded-full border px-1.5 py-0.5 font-semibold ${
+              seat.handKind === 'bust'
+                ? 'border-rose-400/30 bg-rose-500/10 text-rose-200'
+                : 'border-white/10 bg-white/[0.04] text-[#dbeafe]'
+            }`}
+          >
             {seat.handLabel}
           </span>
         )}
@@ -126,11 +198,16 @@ export default function XidachTable({
   const mySeat = gameState.seats.find((seat) => seat && seat.id === gameState.myPlayerId);
   const isHost = gameState.hostId === gameState.myPlayerId;
   const valid = gameState.validActions;
-  const isMyTurn = Boolean(valid && gameState.currentTurnPlayerId === gameState.myPlayerId);
+  const viewerIsDealer = Boolean(mySeat && mySeat.isDealer);
+  const isMyTurn = Boolean(valid && valid.type === 'xidach' && gameState.currentTurnPlayerId === gameState.myPlayerId);
+  const isRevealTurn = Boolean(valid && valid.type === 'xidach-reveal');
   const activeSeat = gameState.seats[gameState.currentTurnSeatIndex];
-  const activeTurnId = gameState.currentTurnPlayerId || null;
+  const activeTurnId = gameState.stage === 'PLAYING' ? gameState.currentTurnPlayerId || null : null;
+  const dealerSeat = seats.find((seat) => seat.isDealer);
   const nextHandSec = useNextHandSeconds(gameState, serverOffsetMs);
   const canRebuy = mySeat && mySeat.chips <= 0 && (gameState.stage === 'WAITING' || gameState.stage === 'SHOWDOWN');
+
+  const revealTargets = isRevealTurn ? new Set(valid.targets.map((target) => target.id)) : new Set();
 
   const center = (
     <div className="relative flex flex-col items-center gap-2 px-3 text-center">
@@ -140,7 +217,13 @@ export default function XidachTable({
       <div className="flex flex-wrap items-center justify-center gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7fb3ff]/30 bg-black/35 px-3 py-1 text-xs font-semibold text-[#cfe4ff]">
           <Coins className="size-3.5 text-[#9ecbff]" />
-          {t('pot')} {formatNumber(gameState.showdownResult ? results.reduce((sum, item) => sum + Math.max(0, item.bet || 0), 0) : gameState.pot || 0, language)}
+          {t('pot')}{' '}
+          {formatNumber(
+            gameState.showdownResult
+              ? results.reduce((sum, item) => sum + Math.max(0, item.bet || 0), 0)
+              : gameState.pot || 0,
+            language
+          )}
         </span>
         <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-[10px] text-[#c6d6ea]">
           {t('xidachBet')}: {formatNumber(gameState.betAmount || 0, language)}
@@ -151,9 +234,15 @@ export default function XidachTable({
           ? t('waitingForStart')
           : gameState.stage === 'SHOWDOWN'
             ? t('handOver', { number: gameState.handNumber })
-            : activeSeat
-              ? t('waitingForPlayer', { name: activeSeat.name })
-              : t('waitingForHost')}
+            : gameState.stage === 'REVEAL'
+              ? viewerIsDealer
+                ? t('xidachRevealHint')
+                : t('xidachWaitingReveal')
+              : activeSeat
+                ? activeSeat.id === gameState.myPlayerId
+                  ? t('xidachYourTurn')
+                  : t('waitingForPlayer', { name: activeSeat.name })
+                : t('waitingForHost')}
       </p>
     </div>
   );
@@ -187,7 +276,16 @@ export default function XidachTable({
           showDeck
           center={center}
           renderSeat={(seat, isSelf) => (
-            <SeatCard seat={seat} isSelf={isSelf} isActive={activeTurnId === seat.id} />
+            <SeatCard
+              seat={seat}
+              isSelf={isSelf}
+              isActive={activeTurnId === seat.id || (isRevealTurn && viewerIsDealer && seat.isDealer)}
+              stage={gameState.stage}
+              viewerIsDealer={viewerIsDealer}
+              canReveal={revealTargets.has(seat.id)}
+              canRevealSelf={Boolean(isRevealTurn && valid.canRevealSelf)}
+              onReveal={(action) => onAction(action)}
+            />
           )}
         />
 
@@ -239,9 +337,27 @@ export default function XidachTable({
               {t('rebuy', { amount: formatNumber(gameState.startingChips, language) })}
             </GlassButton>
           </div>
+        ) : isRevealTurn ? (
+          <div className="mx-auto flex max-w-xl flex-col items-center gap-2">
+            <p className="text-center text-xs text-[#9fb0c8] sm:text-sm">{t('xidachRevealHint')}</p>
+            {valid.canRevealSelf && (
+              <GlassButton
+                size="lg"
+                material="tinted"
+                className="w-full bg-[#1e40af] text-white"
+                icon={<Eye className="size-4" />}
+                iconPosition="start"
+                disabled={actionPending}
+                onClick={() => onAction('reveal_self')}
+              >
+                {t('xidachRevealSelf')}
+              </GlassButton>
+            )}
+          </div>
         ) : isMyTurn ? (
           <div className="mx-auto flex max-w-xl flex-col items-center gap-2">
             <p className="text-sm font-semibold text-[#dbeafe]">
+              {valid.isDealer ? `${t('dealer')} · ` : ''}
               {t('xidachYourTotal', { total: valid.total })}
               {valid.canStand ? '' : ` · ${t('xidachNeed16')}`}
             </p>
@@ -276,9 +392,11 @@ export default function XidachTable({
               ? t('waitingForStart')
               : gameState.stage === 'SHOWDOWN'
                 ? t('handOver', { number: gameState.handNumber })
-                : activeSeat
-                  ? t('waitingForPlayer', { name: activeSeat.name })
-                  : t('waitingForHost')}
+                : gameState.stage === 'REVEAL'
+                  ? t('xidachWaitingReveal')
+                  : activeSeat
+                    ? t('waitingForPlayer', { name: activeSeat.name })
+                    : t('waitingForHost')}
           </p>
         )}
       </div>
