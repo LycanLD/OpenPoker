@@ -68,19 +68,22 @@ function ModeVisual({ mode }) {
 
   if (mode === 'xidach') {
     return (
-      <div className="relative h-[80px] w-[152px]">
-        <div className="absolute left-0 top-2 -rotate-[16deg]">
+      <div className="relative h-[84px] w-[156px]">
+        <div className="absolute left-0 top-2 origin-bottom-right -rotate-[18deg] drop-shadow-[0_5px_10px_rgba(0,0,0,.35)]">
           <PlayingCard card="As" size="sm" />
         </div>
-        <div className="absolute left-7 top-1 rotate-[8deg]">
+        <div className="absolute left-[27px] top-0 origin-bottom-left rotate-[7deg] drop-shadow-[0_5px_10px_rgba(0,0,0,.35)]">
           <PlayingCard card="Kh" size="sm" />
         </div>
 
-        <div className="absolute right-0 top-0 h-[76px] w-[64px] rotate-[14deg]">
-          <div className="card-back-pattern absolute left-1 top-0 h-[62px] w-[44px] -rotate-[4deg] rounded-[5px] border border-white/70 shadow-[0_6px_14px_rgba(0,0,0,.45)]" />
-          <div className="card-back-pattern absolute left-3 top-0 h-[62px] w-[44px] rotate-[3deg] rounded-[5px] border border-white/80 shadow-[0_6px_14px_rgba(0,0,0,.45)]" />
-          <div className="card-back-pattern absolute left-0 top-2 h-[62px] w-[44px] rounded-[5px] border border-white/75 shadow-[0_8px_16px_rgba(0,0,0,.5)]" />
-          <div className="card-back-pattern absolute left-1 top-[54px] h-[58px] w-[42px] -rotate-[16deg] rounded-[5px] border border-white/85 shadow-[0_6px_14px_rgba(0,0,0,.45)]" />
+        <div className="absolute right-0 top-0 h-[82px] w-[62px] rotate-[14deg]">
+          {/* Bottom card slipping out from under the deck */}
+          <div className="card-back-pattern absolute left-0 top-[38px] h-[58px] w-[40px] -rotate-[18deg] rounded-[5px] border border-white/80 shadow-[0_5px_12px_rgba(0,0,0,.45)]" />
+          {/* Thick face-down deck */}
+          <div className="card-back-pattern absolute left-[12px] top-[6px] h-[58px] w-[40px] rotate-[4deg] rounded-[5px] border border-white/55 opacity-80" />
+          <div className="card-back-pattern absolute left-[10px] top-[4px] h-[58px] w-[40px] rotate-[2deg] rounded-[5px] border border-white/65 opacity-90" />
+          <div className="card-back-pattern absolute left-[8px] top-[2px] h-[58px] w-[40px] rotate-[1deg] rounded-[5px] border border-white/75" />
+          <div className="card-back-pattern absolute left-[6px] top-0 h-[58px] w-[40px] rounded-[5px] border border-white/90 shadow-[0_8px_16px_rgba(0,0,0,.5)]" />
         </div>
       </div>
     );
