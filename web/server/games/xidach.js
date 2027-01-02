@@ -18,6 +18,7 @@ function createGameState(options = {}) {
     startingChips: options.startingChips || STARTING_CHIPS,
     betAmount: options.betAmount || BET_AMOUNT,
     dealerSeatIndex: null,
+    turnDirection: 1,
     currentTurnSeatIndex: null,
     deck: [],
     pot: 0,
@@ -29,9 +30,10 @@ function getSeatedPlayers(game) {
   return game.seats.filter(Boolean);
 }
 
-function findNextSeat(seats, fromIndex, predicate) {
-  for (let step = 1; step <= seats.length; step += 1) {
-    const idx = (fromIndex + step) % seats.length;
+function findNextSeat(seats, fromIndex, predicate, direction = 1) {
+  const total = seats.length;
+  for (let step = 1; step <= total; step += 1) {
+    const idx = (((fromIndex + step * direction) % total) + total) % total;
     const player = seats[idx];
     if (player && predicate(player, idx)) return idx;
   }
@@ -211,10 +213,12 @@ function dealerPlayAndSettle(game) {
 }
 
 function advanceTurn(game) {
+  const direction = game.turnDirection || 1;
   const nextSeat = findNextSeat(
     game.seats,
     game.currentTurnSeatIndex === null ? game.dealerSeatIndex : game.currentTurnSeatIndex,
-    (p, idx) => idx !== game.dealerSeatIndex && p.inHand && p.xdStatus === 'playing' && !p.folded
+    (p, idx) => idx !== game.dealerSeatIndex && p.inHand && p.xdStatus === 'playing' && !p.folded,
+    direction
   );
   if (nextSeat === null) {
     dealerPlayAndSettle(game);
@@ -248,12 +252,9 @@ function startNewHand(game, rng = secureRandom) {
     p.xdStatus = p.inHand ? 'playing' : 'out';
   }
 
-  if (game.dealerSeatIndex === null) {
-    game.dealerSeatIndex = eligible[0].seatIndex;
-  } else {
-    const nextDealer = findNextSeat(game.seats, game.dealerSeatIndex, (p) => p.chips > 0);
-    if (nextDealer !== null) game.dealerSeatIndex = nextDealer;
-  }
+  const dealerPick = Math.min(eligible.length - 1, Math.floor(rng() * eligible.length));
+  game.dealerSeatIndex = eligible[dealerPick].seatIndex;
+  game.turnDirection = rng() < 0.5 ? -1 : 1;
 
   for (const p of game.seats) {
     if (!p || !p.inHand) continue;
@@ -421,6 +422,7 @@ function serializeRoomForPlayer(room, recipientPlayerId) {
     betAmount: game.betAmount,
     pot: game.pot,
     dealerSeatIndex: game.dealerSeatIndex,
+    turnDirection: game.turnDirection || 1,
     currentTurnSeatIndex: game.currentTurnSeatIndex,
     currentTurnPlayerId: activeTurnPlayer ? activeTurnPlayer.id : null,
     seats,

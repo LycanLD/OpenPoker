@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Coins, Hand, PlusCircle } from 'lucide-react';
 import TopBar from './TopBar';
 import PlayingCard from './PlayingCard';
+import GameTableSurface from './GameTableSurface';
 import { GlassButton } from '@/components/liquid-glass';
 import { useSettings } from '../context/SettingsContext';
 import { formatNumber, translateServerError } from '../lib/format';
@@ -24,64 +25,76 @@ function useNextHandSeconds(gameState, serverOffsetMs) {
   return seconds;
 }
 
-function CardsRow({ seat, size = 'sm' }) {
+function CardsRow({ seat, isSelf }) {
   const count = seat.holeCards?.length ?? seat.cardCount ?? 0;
   if (!count) return null;
+  const cardSize = seat.isDealer || isSelf ? 'sm' : 'xs';
   return (
-    <div className="flex items-center justify-center gap-1">
+    <div className="flex min-h-[44px] items-center justify-center gap-1">
       {Array.from({ length: count }).map((_, idx) => (
         <PlayingCard
           key={idx}
           card={seat.holeCards ? seat.holeCards[idx] : null}
           faceDown={!seat.holeCards}
-          size={size}
+          size={cardSize}
           highlight={Boolean(seat.isWinner)}
+          animateDeal
+          dealDelay={idx * 60}
         />
       ))}
     </div>
   );
 }
 
-function SeatCard({ seat, isSelf }) {
+function SeatCard({ seat, isSelf, isActive }) {
   const { t, language } = useSettings();
   const result = seat.result;
   return (
     <div
-      className={`relative flex min-w-0 flex-col items-center gap-2 rounded-2xl border bg-[#071120]/90 p-3 shadow-[0_10px_30px_rgba(0,0,0,.35)] backdrop-blur transition ${
+      className={`relative flex w-28 flex-col items-center gap-1.5 rounded-xl border bg-[#071120]/92 px-2 py-2 shadow-[0_10px_30px_rgba(0,0,0,.4)] backdrop-blur transition sm:w-36 ${
         seat.isWinner
-          ? 'border-[#60a5fa]/70 ring-1 ring-[#60a5fa]/35'
-          : seat.isDealer
-            ? 'border-emerald-300/45'
-            : 'border-white/10'
-      }`}
+          ? 'border-[#60a5fa]/75 ring-1 ring-[#60a5fa]/35'
+          : isActive
+            ? 'border-emerald-300/70 ring-1 ring-emerald-300/30'
+            : seat.isDealer
+              ? 'border-emerald-300/40'
+              : 'border-white/10'
+      } ${!seat.inHand ? 'opacity-60' : ''}`}
     >
-      <div className="flex w-full items-center justify-between gap-2 text-[11px]">
+      <div className="flex w-full items-center justify-between gap-1.5 text-[10px] sm:text-[11px]">
         <span className="truncate font-semibold text-[#eef4fc]">{seat.name}</span>
-        <span className="shrink-0 rounded-full border border-[#7fb3ff]/25 bg-[#0c1b33] px-2 py-0.5 font-mono text-[10px] text-[#9ecbff]">
+        <span className="shrink-0 rounded-full border border-[#7fb3ff]/25 bg-[#0c1b33] px-1.5 py-0.5 font-mono text-[9px] text-[#9ecbff] sm:text-[10px]">
           {formatNumber(seat.chips, language)}
         </span>
       </div>
-      <div className="flex w-full items-center justify-between gap-2 text-[10px] text-[#8ea3bf]">
-        <span>{seat.isDealer ? t('dealer') : t('player')}{isSelf ? ` · ${t('you')}` : ''}</span>
-        <span>{seat.inHand ? seat.lastAction || '' : ''}</span>
+
+      <CardsRow seat={seat} isSelf={isSelf} />
+
+      <div className="flex w-full items-center justify-between gap-1 text-[9px] text-[#8ea3bf] sm:text-[10px]">
+        <span className="truncate">
+          {seat.isDealer ? t('dealer') : t('player')}
+          {isSelf ? ` · ${t('you')}` : ''}
+        </span>
+        <span className="shrink-0">{seat.inHand ? seat.lastAction || '' : ''}</span>
       </div>
-      <CardsRow seat={seat} size={seat.isDealer ? 'md' : 'sm'} />
-      <div className="flex items-center gap-2 text-[11px]">
+
+      <div className="flex min-h-[18px] flex-wrap items-center justify-center gap-1 text-[10px]">
         {seat.currentBet > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-[#7fb3ff]/30 bg-black/35 px-2 py-0.5 font-medium text-[#cfe4ff]">
-            <Coins className="size-3 text-[#9ecbff]" />
+          <span className="inline-flex items-center gap-0.5 rounded-full border border-[#7fb3ff]/30 bg-black/35 px-1.5 py-0.5 font-medium text-[#cfe4ff]">
+            <Coins className="size-2.5 text-[#9ecbff]" />
             {formatNumber(seat.currentBet, language)}
           </span>
         )}
         {seat.handLabel && (
-          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 font-semibold text-[#dbeafe]">
+          <span className="rounded-full border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-semibold text-[#dbeafe]">
             {seat.handLabel}
           </span>
         )}
       </div>
+
       {result && (
         <span
-          className={`text-[11px] font-semibold ${
+          className={`text-[10px] font-semibold ${
             result.net > 0 ? 'text-emerald-300' : result.net < 0 ? 'text-rose-300' : 'text-[#94a8c4]'
           }`}
         >
@@ -109,17 +122,41 @@ export default function XidachTable({
 }) {
   const { t, language } = useSettings();
   const results = gameState.showdownResult?.results || [];
-  const orderedSeats = [...gameState.seats.filter(Boolean)].sort((a, b) => {
-    if (a.isDealer !== b.isDealer) return a.isDealer ? -1 : 1;
-    return a.seatIndex - b.seatIndex;
-  });
+  const seats = gameState.seats.filter(Boolean);
   const mySeat = gameState.seats.find((seat) => seat && seat.id === gameState.myPlayerId);
   const isHost = gameState.hostId === gameState.myPlayerId;
   const valid = gameState.validActions;
   const isMyTurn = Boolean(valid && gameState.currentTurnPlayerId === gameState.myPlayerId);
   const activeSeat = gameState.seats[gameState.currentTurnSeatIndex];
+  const activeTurnId = gameState.currentTurnPlayerId || null;
   const nextHandSec = useNextHandSeconds(gameState, serverOffsetMs);
   const canRebuy = mySeat && mySeat.chips <= 0 && (gameState.stage === 'WAITING' || gameState.stage === 'SHOWDOWN');
+
+  const center = (
+    <div className="relative flex flex-col items-center gap-2 px-3 text-center">
+      <span className="rounded-full border border-emerald-300/25 bg-emerald-500/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-100">
+        {t('gameXidach')}
+      </span>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7fb3ff]/30 bg-black/35 px-3 py-1 text-xs font-semibold text-[#cfe4ff]">
+          <Coins className="size-3.5 text-[#9ecbff]" />
+          {t('pot')} {formatNumber(gameState.showdownResult ? results.reduce((sum, item) => sum + Math.max(0, item.bet || 0), 0) : gameState.pot || 0, language)}
+        </span>
+        <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-[10px] text-[#c6d6ea]">
+          {t('xidachBet')}: {formatNumber(gameState.betAmount || 0, language)}
+        </span>
+      </div>
+      <p className="max-w-[220px] text-[11px] text-[#8ea3bf]">
+        {gameState.stage === 'WAITING'
+          ? t('waitingForStart')
+          : gameState.stage === 'SHOWDOWN'
+            ? t('handOver', { number: gameState.handNumber })
+            : activeSeat
+              ? t('waitingForPlayer', { name: activeSeat.name })
+              : t('waitingForHost')}
+      </p>
+    </div>
+  );
 
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#060b16]">
@@ -140,26 +177,19 @@ export default function XidachTable({
         </div>
       )}
 
-      <main className="relative flex flex-1 flex-col items-center gap-4 overflow-y-auto p-3 sm:p-5">
+      <main className="relative flex flex-1 flex-col items-center gap-3 overflow-y-auto p-2 sm:p-4">
         <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_65%_50%_at_50%_40%,rgba(16,185,129,.16),transparent_70%)]" />
 
-        <div className="flex w-full max-w-4xl flex-wrap items-center justify-center gap-2">
-          <span className="rounded-full border border-white/10 bg-black/25 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#c6d6ea]">
-            {t('gameXidach')}
-          </span>
-          {gameState.handNumber > 0 && (
-            <span className="text-xs text-[#8ea3bf]">
-              {t('hand')} #{gameState.handNumber}
-            </span>
+        <GameTableSurface
+          seats={seats}
+          myPlayerId={gameState.myPlayerId}
+          activeSeatId={activeTurnId}
+          showDeck
+          center={center}
+          renderSeat={(seat, isSelf) => (
+            <SeatCard seat={seat} isSelf={isSelf} isActive={activeTurnId === seat.id} />
           )}
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7fb3ff]/30 bg-black/30 px-3 py-1 text-xs font-semibold text-[#cfe4ff]">
-            <Coins className="size-3.5 text-[#9ecbff]" />
-            {t('pot')} {formatNumber(gameState.pot || 0, language)}
-          </span>
-          <span className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs text-[#9fb0c8]">
-            {t('xidachBet')}: {formatNumber(gameState.betAmount || 0, language)}
-          </span>
-        </div>
+        />
 
         {gameState.stage === 'SHOWDOWN' && results.length > 0 && (
           <div className="w-full max-w-4xl rounded-2xl border border-[#7fb3ff]/25 bg-black/40 p-3 text-xs">
@@ -192,16 +222,6 @@ export default function XidachTable({
               </p>
             )}
           </div>
-        )}
-
-        <div className="grid w-full max-w-4xl grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {orderedSeats.map((seat) => (
-            <SeatCard key={seat.id} seat={seat} isSelf={seat.id === gameState.myPlayerId} />
-          ))}
-        </div>
-
-        {gameState.stage === 'WAITING' && (
-          <p className="text-sm text-[#8ea3bf]">{t('waitingForStart')}</p>
         )}
       </main>
 

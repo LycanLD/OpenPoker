@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Coins, Hand, Play, SkipForward } from 'lucide-react';
 import TopBar from './TopBar';
 import PlayingCard from './PlayingCard';
+import GameTableSurface from './GameTableSurface';
 import { GlassButton } from '@/components/liquid-glass';
 import { useSettings } from '../context/SettingsContext';
 import { formatNumber, translateServerError } from '../lib/format';
@@ -24,6 +25,52 @@ function useNextHandSeconds(gameState, serverOffsetMs) {
   return seconds;
 }
 
+function TienLenSeat({ seat, isSelf, isTurn, passed, passedSeatIndices }) {
+  const { t, language } = useSettings();
+  const count = seat.cardCount ?? 0;
+  return (
+    <div
+      className={`relative flex w-24 flex-col items-center gap-1 rounded-xl border bg-[#071120]/92 px-2 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,.4)] backdrop-blur sm:w-32 ${
+        isTurn
+          ? 'border-sky-400/70 ring-1 ring-sky-400/30'
+          : seat.isWinner
+            ? 'border-amber-300/70 ring-1 ring-amber-300/30'
+            : 'border-white/10'
+      } ${passed ? 'opacity-60' : ''}`}
+    >
+      <div className="flex w-full items-center justify-between gap-1.5 text-[10px] sm:text-[11px]">
+        <span className="truncate font-semibold text-[#eef4fc]">{seat.name}</span>
+        {seat.finishRank && (
+          <span className="shrink-0 rounded-full border border-amber-300/30 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-100">
+            #{seat.finishRank}
+          </span>
+        )}
+      </div>
+      <div className="flex w-full items-center justify-between gap-1 text-[9px] text-[#8ea3bf] sm:text-[10px]">
+        <span className="font-mono text-[#9ecbff]">{formatNumber(seat.chips, language)}</span>
+        <span>{t('tienLenCardsLeft', { count })}</span>
+      </div>
+      {!isSelf && count > 0 && (
+        <div className="flex -space-x-2">
+          {Array.from({ length: Math.min(count, 5) }).map((_, idx) => (
+            <span
+              key={idx}
+              className="card-back-pattern h-7 w-4 rounded-[3px] border border-white/60 shadow-[0_3px_8px_rgba(0,0,0,.35)]"
+            />
+          ))}
+        </div>
+      )}
+      {isSelf && <span className="text-[9px] font-medium text-sky-200">{t('you')}</span>}
+      {seat.lastAction && (
+        <span className="max-w-full truncate text-[9px] text-[#7c92af]">{seat.lastAction}</span>
+      )}
+      {passedSeatIndices?.includes(seat.seatIndex) && (
+        <span className="text-[9px] font-medium text-[#94a8c4]">{t('tienLenPass')}</span>
+      )}
+    </div>
+  );
+}
+
 export default function TienLenTable({
   gameState,
   connected,
@@ -41,7 +88,6 @@ export default function TienLenTable({
   const { t, language } = useSettings();
   const seats = gameState.seats.filter(Boolean);
   const mySeat = seats.find((seat) => seat.id === gameState.myPlayerId) || null;
-  const opponents = seats.filter((seat) => seat.id !== gameState.myPlayerId);
   const isHost = gameState.hostId === gameState.myPlayerId;
   const valid = gameState.validActions;
   const isMyTurn = Boolean(valid && gameState.currentTurnPlayerId === gameState.myPlayerId);
@@ -64,6 +110,32 @@ export default function TienLenTable({
   const results = gameState.showdownResult?.results || [];
   const canRebuy = mySeat && mySeat.chips <= 0 && (gameState.stage === 'WAITING' || gameState.stage === 'SHOWDOWN');
 
+  const center = gameState.tablePlay ? (
+    <div className="flex flex-col items-center gap-1.5 px-2 text-center">
+      <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#8ea3bf]">
+        {t('tienLenLastPlay')} · {tableSeat?.name || ''} · {gameState.tablePlay.label}
+      </p>
+      <div className="flex max-w-[220px] flex-wrap items-center justify-center gap-1 sm:max-w-[300px]">
+        {gameState.tablePlay.cards.map((card, idx) => (
+          <PlayingCard key={`${card}-${idx}`} card={card} size="sm" highlight />
+        ))}
+      </div>
+    </div>
+  ) : (
+    <div className="px-3 text-center">
+      <p className="text-sm font-medium text-[#c8d7ea]">
+        {gameState.stage === 'PLAYING'
+          ? t('tienLenLead')
+          : gameState.stage === 'SHOWDOWN'
+            ? t('handOver', { number: gameState.handNumber })
+            : t('waitingForStart')}
+      </p>
+      {gameState.stage === 'PLAYING' && (
+        <p className="mt-1 text-xs text-[#7c92af]">{t('tienLenLeadHint')}</p>
+      )}
+    </div>
+  );
+
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#060b16]">
       <TopBar
@@ -83,136 +155,94 @@ export default function TienLenTable({
         </div>
       )}
 
-      <main className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-2 sm:p-4">
+      <main className="relative flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto p-2 sm:p-3">
         <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_65%_50%_at_50%_45%,rgba(244,63,94,.15),transparent_70%)]" />
 
         <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
-          <span className="rounded-full border border-rose-300/25 bg-rose-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-rose-100">
+          <span className="rounded-full border border-rose-300/25 bg-rose-500/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-rose-100">
             {t('gameTienLen')}
           </span>
-          {gameState.handNumber > 0 && (
-            <span className="text-[#8ea3bf]">
-              {t('hand')} #{gameState.handNumber}
-            </span>
-          )}
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7fb3ff]/30 bg-black/30 px-3 py-1 font-semibold text-[#cfe4ff]">
-            <Coins className="size-3.5 text-[#9ecbff]" />
-            {t('pot')} {formatNumber(gameState.showdownResult ? results.reduce((sum, item) => sum + Math.max(0, item.payout || 0), 0) : gameState.pot || 0, language)}
+          <span className="inline-flex items-center gap-1 rounded-full border border-[#7fb3ff]/30 bg-black/30 px-2.5 py-0.5 font-semibold text-[#cfe4ff]">
+            <Coins className="size-3 text-[#9ecbff]" />
+            {t('pot')}{' '}
+            {formatNumber(
+              gameState.showdownResult
+                ? results.reduce((sum, item) => sum + Math.max(0, item.payout || 0), 0)
+                : gameState.pot || 0,
+              language
+            )}
           </span>
-          <span className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[#9fb0c8]">
+          <span className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-[10px] text-[#9fb0c8]">
             {t('tienLenAnte')}: {formatNumber(gameState.anteAmount || 0, language)}
           </span>
         </div>
 
-        <div className={`grid gap-2 ${opponents.length > 1 ? 'sm:grid-cols-3' : 'sm:grid-cols-1'}`}>
-          {opponents.map((seat) => {
-            const passed = gameState.passedSeatIndices?.includes(seat.seatIndex);
-            const isTurn = gameState.currentTurnPlayerId === seat.id;
-            return (
-              <div
-                key={seat.id}
-                className={`flex min-w-0 items-center justify-between gap-3 rounded-2xl border px-3 py-2 transition ${
-                  isTurn
-                    ? 'border-sky-400/60 bg-sky-500/10'
-                    : seat.isWinner
-                      ? 'border-amber-300/60 bg-amber-500/10'
-                      : 'border-white/10 bg-[#071120]/75'
-                } ${passed ? 'opacity-60' : ''}`}
+        {gameState.stage !== 'WAITING' && (
+          <GameTableSurface
+            seats={seats}
+            myPlayerId={gameState.myPlayerId}
+            activeSeatId={gameState.currentTurnPlayerId || null}
+            center={center}
+            heightClass="h-[330px] md:h-[400px]"
+            renderSeat={(seat, isSelf) => (
+              <TienLenSeat
+                seat={seat}
+                isSelf={isSelf}
+                isTurn={gameState.currentTurnPlayerId === seat.id}
+                passed={gameState.passedSeatIndices?.includes(seat.seatIndex)}
+                passedSeatIndices={gameState.passedSeatIndices}
+              />
+            )}
+          />
+        )}
+
+        {gameState.stage === 'WAITING' && (
+          <div className="mt-8 rounded-2xl border border-white/10 bg-black/20 px-5 py-6 text-center">
+            <p className="text-sm text-[#c8d7ea]">{t('waitingForStart')}</p>
+          </div>
+        )}
+
+        {gameState.stage === 'SHOWDOWN' && results.length > 0 && (
+          <div className="flex w-full max-w-3xl flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-amber-300/20 bg-black/35 p-2 text-[11px]">
+            {results.map((item) => (
+              <span
+                key={item.playerId}
+                className={`rounded-full border px-2.5 py-1 ${
+                  item.rank === 1
+                    ? 'border-amber-300/40 bg-amber-500/15 text-amber-100'
+                    : item.net > 0
+                      ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'
+                      : 'border-white/10 bg-white/[0.03] text-[#c8d7ea]'
+                }`}
               >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate text-sm font-semibold text-[#eef4fc]">{seat.name}</p>
-                    {seat.finishRank && (
-                      <span className="rounded-full border border-amber-300/30 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-100">
-                        #{seat.finishRank}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-[#8ea3bf]">
-                    {formatNumber(seat.chips, language)} {t('chips')} · {t('tienLenCardsLeft', { count: seat.cardCount ?? 0 })}
-                  </p>
-                  <p className="mt-0.5 truncate text-[10px] text-[#7c92af]">{seat.lastAction || ''}</p>
-                </div>
-                <div className="flex shrink-0 -space-x-2">
-                  {Array.from({ length: Math.min(seat.cardCount ?? 0, 5) }).map((_, idx) => (
-                    <span
-                      key={idx}
-                      className="card-back-pattern h-8 w-5 rounded-[4px] border border-white/60 shadow-[0_3px_8px_rgba(0,0,0,.35)]"
-                    />
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="flex min-h-[120px] flex-1 flex-col items-center justify-center gap-2 rounded-3xl border border-white/[0.07] bg-[#081326]/55 p-3">
-          {gameState.tablePlay ? (
-            <>
-              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#8ea3bf]">
-                {t('tienLenLastPlay')} · {tableSeat?.name || ''} · {gameState.tablePlay.label}
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-1.5">
-                {gameState.tablePlay.cards.map((card, idx) => (
-                  <PlayingCard key={`${card}-${idx}`} card={card} size="md" highlight />
-                ))}
-              </div>
-            </>
-          ) : (
-            <div className="text-center">
-              <p className="text-sm font-medium text-[#c8d7ea]">
-                {gameState.stage === 'PLAYING'
-                  ? t('tienLenLead')
-                  : gameState.stage === 'SHOWDOWN'
-                    ? t('handOver', { number: gameState.handNumber })
-                    : t('waitingForStart')}
-              </p>
-              {gameState.stage === 'PLAYING' && (
-                <p className="mt-1 text-xs text-[#7c92af]">{t('tienLenLeadHint')}</p>
-              )}
-            </div>
-          )}
-
-          {gameState.stage === 'SHOWDOWN' && results.length > 0 && (
-            <div className="mt-2 flex w-full max-w-2xl flex-wrap items-center justify-center gap-1.5 text-[11px]">
-              {results.map((item) => (
-                <span
-                  key={item.playerId}
-                  className={`rounded-full border px-2.5 py-1 ${
-                    item.rank === 1
-                      ? 'border-amber-300/40 bg-amber-500/15 text-amber-100'
-                      : item.net > 0
-                        ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'
-                        : 'border-white/10 bg-white/[0.03] text-[#c8d7ea]'
-                  }`}
-                >
-                  #{item.rank} {item.name}
-                  {item.net !== 0
-                    ? ` (${item.net > 0 ? '+' : ''}${formatNumber(item.net, language)})`
-                    : ''}
-                </span>
-              ))}
-              {nextHandSec !== null && nextHandSec > 0 && (
-                <span className="w-full text-center text-[#8ea3bf]">
-                  {t('nextHandIn', { seconds: nextHandSec })}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
+                #{item.rank} {item.name}
+                {item.net !== 0
+                  ? ` (${item.net > 0 ? '+' : ''}${formatNumber(item.net, language)})`
+                  : ''}
+              </span>
+            ))}
+            {nextHandSec !== null && nextHandSec > 0 && (
+              <span className="w-full text-center text-[10px] text-[#8ea3bf]">
+                {t('nextHandIn', { seconds: nextHandSec })}
+              </span>
+            )}
+          </div>
+        )}
 
         {mySeat && gameState.stage === 'PLAYING' && (
-          <div className="flex max-h-[34vh] shrink-0 flex-col items-center gap-2 overflow-y-auto rounded-t-2xl border-t border-white/[0.07] bg-[#050c18]/90 px-2 pt-2 pb-1">
-            <div className="flex w-full max-w-4xl items-center justify-between gap-2 text-[11px] text-[#8ea3bf]">
+          <div className="flex w-full max-w-5xl shrink-0 flex-col items-center gap-1.5 rounded-2xl border border-white/[0.06] bg-[#050c18]/90 px-2 py-2">
+            <div className="flex w-full items-center justify-between gap-2 text-[10px] text-[#8ea3bf]">
               <span>
                 {mySeat.name} · {t('tienLenCardsLeft', { count: mySeat.cardCount ?? 0 })}
                 {gameState.mustPlay3S && mySeat.holeCards?.includes('3s')
                   ? ` · ${t('tienLenMust3S')}`
                   : ''}
               </span>
-              <span className="font-mono text-[#9ecbff]">{formatNumber(mySeat.chips, language)} {t('chips')}</span>
+              <span className="font-mono text-[#9ecbff]">
+                {formatNumber(mySeat.chips, language)} {t('chips')}
+              </span>
             </div>
-            <div className="flex w-full max-w-5xl flex-wrap items-center justify-center gap-1">
+            <div className="flex flex-wrap items-center justify-center gap-1">
               {(mySeat.holeCards || []).map((card) => {
                 const isSelected = selectedSet.has(card);
                 return (
@@ -225,7 +255,7 @@ export default function TienLenTable({
                       isSelected ? '-translate-y-2' : 'hover:-translate-y-1'
                     }`}
                   >
-                    <PlayingCard card={card} size="md" highlight={isSelected} />
+                    <PlayingCard card={card} size="sm" highlight={isSelected} />
                   </button>
                 );
               })}
