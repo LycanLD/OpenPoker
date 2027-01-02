@@ -233,7 +233,7 @@ html[data-sweep]::view-transition-old(sweep-keep):only-child { display: block; }
 `
 
 /** How long the new page may take to be there inside the transition (ms): the browser paints nothing while it waits. */
-const FREEZE = 200
+const FREEZE = 600
 /** What ends the transition at once: the page under it is wanted. */
 const INPUT = ['pointerdown', 'wheel', 'keydown'] as const
 
