@@ -1,4 +1,3 @@
-import { useRef } from 'react';
 import { Home, LogOut, Settings, Users } from 'lucide-react';
 import { runSweep } from '../lib/sweepNavigation';
 import { GlassButton } from '@/components/liquid-glass';
@@ -9,19 +8,6 @@ import { useSettings } from '../context/SettingsContext';
 export default function AppShell({ view, onViewChange, onLogout, showFriends = true, children }) {
   const { user, prepareLogout, completeLogout } = useAuth();
   const { t } = useSettings();
-  const pressedTabRef = useRef(null);
-
-  const rememberTab = (event) => {
-    if (!(event.target instanceof Element)) return;
-    const tab = event.target.closest('[role="tab"]');
-    if (tab) pressedTabRef.current = tab;
-  };
-
-  const handleViewChange = (nextView) => {
-    const control = pressedTabRef.current || document.activeElement;
-    pressedTabRef.current = null;
-    onViewChange(nextView, control);
-  };
 
   const items = [
     { value: 'lobby', label: t('lobby'), icon: <Home className="size-5" strokeWidth={1.75} /> },
@@ -81,15 +67,11 @@ export default function AppShell({ view, onViewChange, onLogout, showFriends = t
         {children}
       </main>
 
-      <div
-        className="fixed bottom-5 left-1/2 z-40 -translate-x-1/2"
-        onPointerDownCapture={rememberTab}
-        onKeyDownCapture={rememberTab}
-      >
+      <div className="fixed bottom-5 left-1/2 z-40 -translate-x-1/2">
         <GlassTabBar
           aria-label={t('appName')}
           value={view}
-          onValueChange={handleViewChange}
+          onValueChange={onViewChange}
           items={items}
           className="app-tabbar"
           surface="frosted"

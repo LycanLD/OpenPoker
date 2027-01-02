@@ -123,12 +123,7 @@ export default function AuthenticatedApp() {
           />
         )}
         {view === 'friends' && !user.isGuest && <FriendsPage />}
-        {view === 'settings' && (
-          <SettingsPage
-            onBack={(control) => changeView('lobby', control)}
-            onLogout={handleLogout}
-          />
-        )}
+        {view === 'settings' && <SettingsPage onLogout={handleLogout} />}
         {!['lobby', 'friends', 'settings'].includes(view) && (
           <div className="text-sm text-[#94a8c4]">{t('loading')}</div>
         )}

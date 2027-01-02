@@ -23,7 +23,7 @@ function SettingRow({ icon, title, description, children }) {
   );
 }
 
-export default function SettingsPage({ onBack, onLogout }) {
+export default function SettingsPage({ onLogout }) {
   const { user, logout, prepareLogout, completeLogout, updateProfile } = useAuth();
   const { language, setLanguage, sound, fourColorDeck, reduceMotion, update, t } = useSettings();
   const [username, setUsername] = useState(user.username || '');
@@ -105,13 +105,6 @@ export default function SettingsPage({ onBack, onLogout }) {
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <header>
-        <button
-          type="button"
-          onClick={(event) => onBack?.(event.currentTarget)}
-          className="mb-3 text-xs font-medium text-[#94a8c4] transition hover:text-white"
-        >
-          ← {t('back')}
-        </button>
         <h1 className="text-3xl font-semibold tracking-[-0.04em] text-[#f0f5fc]">{t('settings')}</h1>
         <p className="mt-1 text-sm text-[#94a8c4]">{t('settingsSubtitle')}</p>
       </header>
