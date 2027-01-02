@@ -216,30 +216,38 @@ export default function AuthPage({ login, register, completeAuthentication, prep
             </GlassButton>
           </form>
 
-          {!isRegister && (
-            <>
-              <div className="my-5 flex items-center gap-3">
-                <span className="h-px flex-1 bg-white/10" />
-                <span className="text-[11px] uppercase tracking-[0.16em] text-[#6f819a]">{t('or')}</span>
-                <span className="h-px flex-1 bg-white/10" />
-              </div>
+          <div
+            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] ${
+              isRegister ? 'pointer-events-none grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'
+            }`}
+            aria-hidden={isRegister}
+          >
+            <div className="overflow-hidden">
+              <div className="pt-5">
+                <div className="flex items-center gap-3">
+                  <span className="h-px flex-1 bg-white/10" />
+                  <span className="text-[11px] uppercase tracking-[0.16em] text-[#6f819a]">{t('or')}</span>
+                  <span className="h-px flex-1 bg-white/10" />
+                </div>
 
-              <GlassButton
-                size="lg"
-                className="w-full"
-                icon={<UserRound className="size-4" />}
-                iconPosition="start"
-                onClick={(event) => {
-                  const guest = prepareGuest();
-                  if (!runSweep(event.currentTarget, Promise.resolve(), () => completeGuestLogin(guest))) {
-                    completeGuestLogin(guest);
-                  }
-                }}
-              >
-                {t('playAsGuest')}
-              </GlassButton>
-            </>
-          )}
+                <GlassButton
+                  size="lg"
+                  className="mt-5 w-full"
+                  icon={<UserRound className="size-4" />}
+                  iconPosition="start"
+                  tabIndex={isRegister ? -1 : 0}
+                  onClick={(event) => {
+                    const guest = prepareGuest();
+                    if (!runSweep(event.currentTarget, Promise.resolve(), () => completeGuestLogin(guest))) {
+                      completeGuestLogin(guest);
+                    }
+                  }}
+                >
+                  {t('playAsGuest')}
+                </GlassButton>
+              </div>
+            </div>
+          </div>
 
           <div className="mt-5 flex items-center justify-between gap-3 text-xs text-[#74859c]">
             <span>{t('playMoneyOnly')}</span>
