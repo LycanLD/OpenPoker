@@ -1,4 +1,5 @@
 import { Check, Club, Heart, Spade, Zap } from 'lucide-react';
+import PlayingCard from './PlayingCard';
 import { useSettings } from '../context/SettingsContext';
 
 export const GAME_MODES = [
@@ -40,6 +41,90 @@ export const GAME_MODES = [
   },
 ];
 
+function BackCard({ className = '' }) {
+  return (
+    <div
+      className={`card-back-pattern h-14 w-10 rounded-[5px] border border-white/70 shadow-[0_6px_14px_rgba(0,0,0,.45)] ${className}`}
+    />
+  );
+}
+
+function ModeVisual({ mode }) {
+  if (mode === 'holdem') {
+    return (
+      <div className="flex items-center justify-center gap-1">
+        {['As', 'Kd', '7c'].map((card) => (
+          <PlayingCard key={card} card={card} size="xs" />
+        ))}
+        {[0, 1].map((slot) => (
+          <div
+            key={slot}
+            className="h-11 w-8 rounded-[4px] border border-dashed border-white/20 bg-black/10"
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (mode === 'xidach') {
+    return (
+      <div className="relative h-[72px] w-[132px]">
+        <BackCard className="absolute right-2 bottom-0 rotate-[8deg]" />
+        <BackCard className="absolute right-5 bottom-1 rotate-[2deg]" />
+        <BackCard className="absolute right-8 bottom-2 -rotate-[4deg]" />
+        <div className="absolute left-1 top-1 -rotate-[15deg]">
+          <PlayingCard card="As" size="sm" />
+        </div>
+        <div className="absolute left-10 top-1 rotate-[10deg]">
+          <PlayingCard card="Kh" size="sm" />
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === 'bacao') {
+    return (
+      <div className="relative h-[68px] w-[124px]">
+        {['As', '7d', '9h'].map((card, index) => {
+          const offset = (index - 1) * 22;
+          const angle = (index - 1) * 17;
+          return (
+            <div
+              key={card}
+              className="absolute left-1/2 top-1"
+              style={{ transform: `translateX(calc(-50% + ${offset}px)) rotate(${angle}deg)` }}
+            >
+              <PlayingCard card={card} size="sm" />
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  const cards = ['3s', '4h', '5d', '6c', '7s'];
+  return (
+    <div className="relative h-[68px] w-[150px]">
+      {cards.map((card, index) => {
+        const offset = (index - 2) * 24;
+        const angle = (index - 2) * 7;
+        const lift = Math.abs(index - 2) * 2;
+        return (
+          <div
+            key={card}
+            className="absolute left-1/2 top-2"
+            style={{
+              transform: `translateX(calc(-50% + ${offset}px)) translateY(-${lift}px) rotate(${angle}deg)`,
+            }}
+          >
+            <PlayingCard card={card} size="xs" />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function GameModeSelector({ value, onChange }) {
   const { t } = useSettings();
   return (
@@ -58,17 +143,11 @@ export default function GameModeSelector({ value, onChange }) {
               type="button"
               aria-pressed={selected}
               onClick={() => onChange(mode.id)}
-              className={`group relative isolate overflow-hidden rounded-2xl border bg-gradient-to-br p-4 text-left transition duration-200 hover:-translate-y-0.5 ${mode.card} ${
+              className={`group relative isolate flex min-h-[200px] flex-col overflow-hidden rounded-2xl border bg-gradient-to-br p-4 text-left transition duration-200 hover:-translate-y-0.5 ${mode.card} ${
                 selected ? 'ring-2 ring-offset-2 ring-offset-[#060b16]' : 'opacity-85 hover:opacity-100'
               }`}
               style={selected ? { '--tw-ring-color': mode.accent } : undefined}
             >
-              <div
-                aria-hidden
-                className="pointer-events-none absolute -right-5 -bottom-6 opacity-[0.08] transition-transform duration-300 group-hover:scale-110"
-              >
-                <Icon className="size-28" strokeWidth={1.2} />
-              </div>
               <div className="flex items-start justify-between gap-2">
                 <span className={`grid size-10 place-items-center rounded-xl border ${mode.iconBox}`}>
                   <Icon className="size-5" strokeWidth={1.8} />
@@ -82,7 +161,14 @@ export default function GameModeSelector({ value, onChange }) {
                   </span>
                 )}
               </div>
-              <p className="relative mt-4 text-sm font-semibold tracking-[-0.01em] text-[#f0f5fc]">
+
+              <div className="pointer-events-none flex flex-1 items-center justify-center py-2">
+                <div className="scale-[0.82] transition-transform duration-300 group-hover:scale-[0.88] sm:scale-90 lg:scale-100">
+                  <ModeVisual mode={mode.id} />
+                </div>
+              </div>
+
+              <p className="relative text-sm font-semibold tracking-[-0.01em] text-[#f0f5fc]">
                 {t(mode.nameKey)}
               </p>
               <p className="relative mt-1 text-[11px] leading-relaxed text-[#9fb0c8]">{t(mode.descKey)}</p>
