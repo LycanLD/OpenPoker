@@ -131,6 +131,7 @@ export default function GameModeSelector({ value, onChange }) {
             <GlassCard
               key={mode.id}
               surface="frosted"
+              material="tinted"
               role="button"
               tabIndex={0}
               aria-pressed={selected}
@@ -141,7 +142,7 @@ export default function GameModeSelector({ value, onChange }) {
                   onChange(mode.id);
                 }
               }}
-              className={`group relative flex min-h-[200px] cursor-pointer select-none flex-col overflow-hidden rounded-[24px] p-4 text-left outline-none transition duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-sky-300/70 ${
+              className={`group relative flex min-h-[200px] cursor-pointer select-none flex-col overflow-hidden rounded-[24px] border border-white/10 bg-[#0b162a]/75 p-4 text-left outline-none backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-sky-300/70 ${
                 selected ? 'ring-2 ring-sky-300/60' : ''
               }`}
             >

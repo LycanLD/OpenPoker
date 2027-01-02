@@ -66,7 +66,7 @@ const fallback: Record<GlassMaterial, string> = {
 
 export function GlassButton({
   children,
-  material = 'clear',
+  material = 'tinted',
   surface,
   size = 'md',
   icon,
@@ -83,7 +83,12 @@ export function GlassButton({
   // (the stylesheet's order, not the class order, would otherwise decide which one wins).
   const own = asChild ? `${(Children.only(children) as ReactElement<{ className?: string }>).props.className ?? ''} ${className}` : className
   const corners = /(^|\s)!?rounded-/.test(own) ? '' : 'rounded-full'
-  const classes = `inline-flex shrink-0 cursor-pointer items-center justify-center ${corners} font-semibold whitespace-nowrap select-none outline-none transition-[transform,box-shadow] duration-200 ease-out active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:opacity-40 [&_svg]:shrink-0 ${sizes[size]} ${fallback[material]}`
+  const hasBackground = /(^|\s)!?bg-/.test(own)
+  const surfaceFallback =
+    material === 'tinted' && !hasBackground
+      ? 'border border-white/10 bg-[#0b162a]/75 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_8px_24px_rgba(0,0,0,.28)] backdrop-blur-md'
+      : fallback[material]
+  const classes = `inline-flex shrink-0 cursor-pointer items-center justify-center ${corners} font-semibold whitespace-nowrap select-none outline-none transition-[transform,box-shadow] duration-200 ease-out active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:opacity-40 [&_svg]:shrink-0 ${sizes[size]} ${surfaceFallback}`
   // (A tint of yours, how much or its colour, is that of `liquid`.)
   const glass = useGlassSurface(surface, tint === undefined && !own.includes('--glass-tint') ? DEFAULT_SURFACE : 'liquid')
   // The glass layer must be the host's first child.

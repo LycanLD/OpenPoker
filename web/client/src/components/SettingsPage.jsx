@@ -109,7 +109,7 @@ export default function SettingsPage({ onLogout }) {
         <p className="mt-1 text-sm text-[#94a8c4]">{t('settingsSubtitle')}</p>
       </header>
 
-      <GlassCard surface="frosted" className="rounded-2xl px-5 py-2">
+      <GlassCard surface="frosted" material="tinted" className="rounded-2xl border border-white/10 bg-[#0b162a]/70 px-5 py-2 backdrop-blur-xl">
         <SettingRow icon={<Languages className="size-4" />} title={t('language')}>
           <GlassTabs
             aria-label={t('language')}
@@ -125,7 +125,7 @@ export default function SettingsPage({ onLogout }) {
         </SettingRow>
       </GlassCard>
 
-      <GlassCard surface="frosted" className="rounded-2xl px-5 py-2">
+      <GlassCard surface="frosted" material="tinted" className="rounded-2xl border border-white/10 bg-[#0b162a]/70 px-5 py-2 backdrop-blur-xl">
         <SettingRow icon={<Volume2 className="size-4" />} title={t('sound')} description={t('soundDescription')}>
           <Switch
             label=""
@@ -162,7 +162,7 @@ export default function SettingsPage({ onLogout }) {
         </SettingRow>
       </GlassCard>
 
-      <GlassCard surface="frosted" className="rounded-2xl p-5">
+      <GlassCard surface="frosted" material="tinted" className="rounded-2xl border border-white/10 bg-[#0b162a]/70 p-5 backdrop-blur-xl">
         <div className="flex items-center gap-4">
           <button
             type="button"

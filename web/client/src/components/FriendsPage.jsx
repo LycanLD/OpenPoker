@@ -22,7 +22,7 @@ function Avatar({ user }) {
 
 function PersonRow({ user, children }) {
   return (
-    <GlassCard surface="frosted" className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5">
+    <GlassCard surface="frosted" material="tinted" className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#0b162a]/55 px-3 py-2.5 backdrop-blur-xl">
       <div className="flex min-w-0 items-center gap-3">
         {user.avatarUrl ? (
           <img src={user.avatarUrl} alt="" className="size-9 shrink-0 rounded-full border border-white/10 object-cover" />
@@ -152,7 +152,7 @@ export default function FriendsPage() {
         </div>
       )}
 
-      <GlassCard surface="frosted" className="rounded-2xl p-5">
+      <GlassCard surface="frosted" material="tinted" className="rounded-2xl border border-white/10 bg-[#0b162a]/70 p-5 backdrop-blur-xl">
         <h2 className="text-sm font-semibold text-[#eef4fc]">{t('searchPlayers')}</h2>
         <div className="mt-3 max-w-xl">
           <GlassInput
@@ -202,7 +202,7 @@ export default function FriendsPage() {
       </GlassCard>
 
       <section className="grid gap-4 lg:grid-cols-2">
-        <GlassCard surface="frosted" className="rounded-2xl p-5">
+        <GlassCard surface="frosted" material="tinted" className="rounded-2xl border border-white/10 bg-[#0b162a]/70 p-5 backdrop-blur-xl">
           <h2 className="text-sm font-semibold text-[#eef4fc]">{t('friendRequests')}</h2>
           <div className="mt-3 flex flex-col gap-2">
             {incoming.length === 0 && <p className="text-sm text-[#8ea3bf]">{t('incomingEmpty')}</p>}
@@ -248,7 +248,7 @@ export default function FriendsPage() {
           )}
         </GlassCard>
 
-        <GlassCard surface="frosted" className="rounded-2xl p-5">
+        <GlassCard surface="frosted" material="tinted" className="rounded-2xl border border-white/10 bg-[#0b162a]/70 p-5 backdrop-blur-xl">
           <h2 className="text-sm font-semibold text-[#eef4fc]">{t('friendsList')}</h2>
           <div className="mt-3 flex flex-col gap-2">
             {loading && <p className="text-sm text-[#8ea3bf]">{t('loading')}</p>}

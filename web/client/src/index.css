@@ -227,6 +227,12 @@ input {
     0 6px 18px rgba(37, 99, 235, 0.18);
 }
 
+html[data-sweep] *,
+html[data-sweep] *::before,
+html[data-sweep] *::after {
+  backdrop-filter: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root),
   ::view-transition-new(root) {

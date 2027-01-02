@@ -551,7 +551,7 @@ let wave: Wave | null | undefined
 /** The screen the wave was tuned on: a point is as many CSS px as this screen is larger. */
 const PHONE = 393 * 852
 /** The most pixels a picture of the page is taken at. */
-const MOST = 9_000_000
+const MOST = 3_000_000
 /**
  * The wave gathers first, as his does (`anticipation`): the page is drawn towards where it will
  * leave from (what was pressed, for a ring; an edge of the screen, where light gathers and
@@ -782,7 +782,7 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
   const src: Rect = { x: css.x / k, y: css.y / k, w: css.w / k, h: css.h / k }
 
   // The pictures the lens reads: the viewport, as the page is in it now.
-  const bs = Math.min(2, devicePixelRatio || 1, Math.sqrt(MOST / (W * H)))
+  const bs = Math.min(1.5, devicePixelRatio || 1, Math.sqrt(MOST / (W * H)))
   const PW = Math.max(1, Math.round(W * bs))
   const PH = Math.max(1, Math.round(H * bs))
   const skip = (el: Element) => el.hasAttribute('data-glass-skip') || el === keep

@@ -15,7 +15,7 @@ function StatCard({ label, value, tone = 'neutral' }) {
         ? 'text-[#f3a6a6]'
         : 'text-[#edf3fb]';
   return (
-    <GlassCard surface="frosted" className="min-w-0 rounded-2xl p-4">
+    <GlassCard surface="frosted" material="tinted" className="min-w-0 rounded-2xl border border-white/10 bg-[#0b162a]/70 p-4 backdrop-blur-xl">
       <p className="truncate text-[11px] font-medium uppercase tracking-[0.12em] text-[#8ea3bf]">{label}</p>
       <p className={`mt-2 text-xl font-semibold tracking-[-0.03em] tabular-nums ${toneClass}`}>{value}</p>
     </GlassCard>
@@ -112,7 +112,7 @@ export default function Lobby({ connected, reconnecting, error, onCreateRoom, on
       <GameModeSelector value={gameMode} onChange={chooseMode} />
 
       <section className="grid gap-4 lg:grid-cols-2">
-        <GlassCard surface="frosted" className="flex flex-col justify-between gap-6 rounded-2xl p-5 sm:p-6">
+        <GlassCard surface="frosted" material="tinted" className="flex flex-col justify-between gap-6 rounded-2xl border border-white/10 bg-[#0b162a]/70 p-5 backdrop-blur-xl sm:p-6">
           <div>
             <div className="mb-4 flex items-center justify-between gap-3">
               <div className="flex size-10 items-center justify-center rounded-xl border border-[#7fb3ff]/25 bg-[#0c1b33] text-[#9ecbff]">
@@ -142,7 +142,7 @@ export default function Lobby({ connected, reconnecting, error, onCreateRoom, on
         </GlassCard>
 
         <form className="contents" onSubmit={handleJoin}>
-          <GlassCard surface="frosted" className="flex flex-col justify-between gap-6 rounded-2xl p-5 sm:p-6">
+          <GlassCard surface="frosted" material="tinted" className="flex flex-col justify-between gap-6 rounded-2xl border border-white/10 bg-[#0b162a]/70 p-5 backdrop-blur-xl sm:p-6">
           <div>
             <div className="mb-4 flex size-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-[#c9d8ee]">
               <Users className="size-5" />
@@ -182,7 +182,7 @@ export default function Lobby({ connected, reconnecting, error, onCreateRoom, on
       </section>
 
       {user.isGuest ? (
-        <GlassCard surface="frosted" className="rounded-2xl p-5 sm:p-6">
+        <GlassCard surface="frosted" material="tinted" className="rounded-2xl border border-white/10 bg-[#0b162a]/70 p-5 backdrop-blur-xl sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h2 className="text-sm font-semibold text-[#eef4fc]">{t('guestHistory')}</h2>
@@ -238,7 +238,7 @@ export default function Lobby({ connected, reconnecting, error, onCreateRoom, on
           )}
         </GlassCard>
       ) : (
-        <GlassCard surface="frosted" className="flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <GlassCard surface="frosted" material="tinted" className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#0b162a]/70 p-5 backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
             <h2 className="text-sm font-semibold text-[#eef4fc]">{t('friends')}</h2>
             <p className="mt-1 text-sm text-[#8ea3bf]">{t('noFriendsHint')}</p>

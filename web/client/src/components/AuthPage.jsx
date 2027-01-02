@@ -81,7 +81,7 @@ export default function AuthPage({ login, register, completeAuthentication, prep
           <p className="mt-1.5 text-sm text-[#a8b7cd]">{t('tagline')}</p>
         </header>
 
-        <GlassCard surface="liquid" className="rounded-[26px] p-5 sm:p-7">
+        <GlassCard surface="liquid" material="tinted" className="rounded-[26px] border border-white/10 bg-[#08101d]/78 p-5 backdrop-blur-xl sm:p-7">
           <div className="mb-6 flex justify-center">
             <GlassTabs
               aria-label={isRegister ? t('register') : t('login')}
