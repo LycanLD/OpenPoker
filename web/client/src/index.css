@@ -227,6 +227,99 @@ input {
     0 6px 18px rgba(37, 99, 235, 0.18);
 }
 
+
+@keyframes modeDealCard {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(-12px) rotate(-4deg) scale(0.94);
+  }
+  18%,
+  78% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes modeFanA {
+  0%,
+  100% {
+    transform: rotate(-18deg);
+  }
+  50% {
+    transform: rotate(-25deg) translate(-2px, -2px);
+  }
+}
+
+@keyframes modeFanB {
+  0%,
+  100% {
+    transform: rotate(7deg);
+  }
+  50% {
+    transform: rotate(15deg) translate(2px, -2px);
+  }
+}
+
+@keyframes modeDrawCard {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(-18deg);
+  }
+  48%,
+  62% {
+    transform: translate(-12px, 10px) rotate(-28deg);
+  }
+}
+
+@keyframes modeFanOut {
+  0%,
+  100% {
+    transform: translateX(calc(-50% + var(--fan-x))) rotate(var(--fan-r)) translateY(0);
+  }
+  50% {
+    transform: translateX(calc(-50% + var(--fan-x-wide))) rotate(var(--fan-r-wide)) translateY(-3px);
+  }
+}
+
+@keyframes modeWaveCard {
+  0%,
+  100% {
+    transform: translateX(calc(-50% + var(--fan-x))) translateY(calc(-1 * var(--fan-lift)))
+      rotate(var(--fan-r));
+  }
+  35% {
+    transform: translateX(calc(-50% + var(--fan-x))) translateY(calc(-1 * var(--fan-lift) - 8px))
+      rotate(calc(var(--fan-r) + 3deg));
+  }
+}
+
+.mode-card:hover .mode-holdem-card {
+  animation: modeDealCard 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-delay: calc(var(--i, 0) * 0.22s);
+}
+
+.mode-card:hover .mode-xd-card-a {
+  animation: modeFanA 2.8s ease-in-out infinite;
+}
+
+.mode-card:hover .mode-xd-card-b {
+  animation: modeFanB 2.8s ease-in-out infinite;
+}
+
+.mode-card:hover .mode-xd-draw {
+  animation: modeDrawCard 2.8s ease-in-out infinite;
+}
+
+.mode-card:hover .mode-bacao-card {
+  animation: modeFanOut 2.2s ease-in-out infinite;
+}
+
+.mode-card:hover .mode-tl-card {
+  animation: modeWaveCard 1.8s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 0.1s);
+}
+
 html[data-sweep] [data-glass-host],
 html[data-sweep] .backdrop-blur-md,
 html[data-sweep] .backdrop-blur-xl {

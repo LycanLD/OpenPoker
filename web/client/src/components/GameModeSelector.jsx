@@ -38,8 +38,10 @@ function ModeVisual({ mode }) {
   if (mode === 'holdem') {
     return (
       <div className="flex items-center justify-center gap-1">
-        {['As', 'Kd', '7c'].map((card) => (
-          <PlayingCard key={card} card={card} size="xs" />
+        {['As', 'Kd', '7c'].map((card, index) => (
+          <div key={card} className="mode-holdem-card" style={{ '--i': index }}>
+            <PlayingCard card={card} size="xs" />
+          </div>
         ))}
         {[0, 1].map((slot) => (
           <div
@@ -54,15 +56,15 @@ function ModeVisual({ mode }) {
   if (mode === 'xidach') {
     return (
       <div className="relative h-[84px] w-[156px]">
-        <div className="absolute left-0 top-2 origin-bottom-right -rotate-[18deg] drop-shadow-[0_5px_10px_rgba(0,0,0,.35)]">
+        <div className="mode-xd-card-a absolute left-0 top-2 origin-bottom-right -rotate-[18deg] drop-shadow-[0_5px_10px_rgba(0,0,0,.35)]">
           <PlayingCard card="As" size="sm" />
         </div>
-        <div className="absolute left-[27px] top-0 origin-bottom-left rotate-[7deg] drop-shadow-[0_5px_10px_rgba(0,0,0,.35)]">
+        <div className="mode-xd-card-b absolute left-[27px] top-0 origin-bottom-left rotate-[7deg] drop-shadow-[0_5px_10px_rgba(0,0,0,.35)]">
           <PlayingCard card="Kh" size="sm" />
         </div>
 
         <div className="absolute right-0 top-0 h-[82px] w-[62px] rotate-[14deg]">
-          <div className="card-back-pattern absolute left-0 top-[38px] h-[58px] w-[40px] -rotate-[18deg] rounded-[5px] border border-white/80 shadow-[0_5px_12px_rgba(0,0,0,.45)]" />
+          <div className="mode-xd-draw card-back-pattern absolute left-0 top-[38px] h-[58px] w-[40px] -rotate-[18deg] rounded-[5px] border border-white/80 shadow-[0_5px_12px_rgba(0,0,0,.45)]" />
           <div className="card-back-pattern absolute left-[12px] top-[6px] h-[58px] w-[40px] rotate-[4deg] rounded-[5px] border border-white/55 opacity-80" />
           <div className="card-back-pattern absolute left-[10px] top-[4px] h-[58px] w-[40px] rotate-[2deg] rounded-[5px] border border-white/65 opacity-90" />
           <div className="card-back-pattern absolute left-[8px] top-[2px] h-[58px] w-[40px] rotate-[1deg] rounded-[5px] border border-white/75" />
@@ -81,8 +83,14 @@ function ModeVisual({ mode }) {
           return (
             <div
               key={card}
-              className="absolute left-1/2 top-1"
-              style={{ transform: `translateX(calc(-50% + ${offset}px)) rotate(${angle}deg)` }}
+              className="mode-bacao-card absolute left-1/2 top-1"
+              style={{
+                '--fan-x': `${offset}px`,
+                '--fan-r': `${angle}deg`,
+                '--fan-x-wide': `${offset * 1.4}px`,
+                '--fan-r-wide': `${angle * 1.25}deg`,
+                transform: `translateX(calc(-50% + ${offset}px)) rotate(${angle}deg)`,
+              }}
             >
               <PlayingCard card={card} size="sm" />
             </div>
@@ -102,8 +110,12 @@ function ModeVisual({ mode }) {
         return (
           <div
             key={card}
-            className="absolute left-1/2 top-2"
+            className="mode-tl-card absolute left-1/2 top-2"
             style={{
+              '--fan-x': `${offset}px`,
+              '--fan-lift': `${lift}px`,
+              '--fan-r': `${angle}deg`,
+              '--i': index,
               transform: `translateX(calc(-50% + ${offset}px)) translateY(-${lift}px) rotate(${angle}deg)`,
             }}
           >
@@ -142,7 +154,7 @@ export default function GameModeSelector({ value, onChange }) {
                   onChange(mode.id);
                 }
               }}
-              className={`group relative flex min-h-[200px] cursor-pointer select-none flex-col overflow-hidden rounded-[24px] border border-white/10 bg-[#0b162a]/75 p-4 text-left outline-none backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-sky-300/70 ${
+              className={`mode-card group relative flex min-h-[200px] cursor-pointer select-none flex-col overflow-hidden rounded-[24px] border border-white/10 bg-[#0b162a]/75 p-4 text-left outline-none backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-sky-300/70 ${
                 selected ? 'ring-2 ring-sky-300/60' : ''
               }`}
             >
