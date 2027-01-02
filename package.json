@@ -16,7 +16,8 @@
     "build:web": "npm --prefix web/client ci && npm --prefix web/client run build",
     "build": "npm run build:web",
     "dev:web": "npm --prefix web/client run dev",
-    "test:web": "node --test web/server/tests/*.test.js"
+    "test:web": "node --test web/server/tests/*.test.js",
+    "smoke:web": "node scripts/smoke-webgame.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

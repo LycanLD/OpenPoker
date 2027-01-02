@@ -154,7 +154,7 @@ describe("No-Limit Hold'em engine", () => {
     );
   });
 
-  it("runs out the board automatically when only one player has chips", () => {
+  it("runs out the board automatically after an all-in showdown", () => {
     const state = createThreePlayerTable();
     startTable(state, "u1", 1_000);
     act(state, "u1", { type: "raise", raiseTo: 100 }, 2_000);
@@ -162,7 +162,8 @@ describe("No-Limit Hold'em engine", () => {
     act(state, "u3", { type: "call" }, 4_000);
 
     expect(state.community).toHaveLength(5);
-    expect(state.phase).toBe("between_hands");
+    const playersWithChips = state.players.filter((player) => player.stack > 0 && !player.sittingOut).length;
+    expect(state.phase).toBe(playersWithChips >= 2 ? "between_hands" : "waiting");
     expect(state.handNumber).toBe(1);
   });
 

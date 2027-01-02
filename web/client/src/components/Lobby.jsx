@@ -1,149 +1,233 @@
-import React, { useState } from 'react';
-import { Bot, Clock, PlusCircle, LogIn, ShieldCheck, Spade, Users } from 'lucide-react';
-import { loadSavedName } from '../hooks/usePokerSocket';
+import { useState } from 'react';
+import { Coins, Copy, Play, Plus, Users, Wifi, WifiOff } from 'lucide-react';
+import { GlassButton, GlassCard } from '@/components/liquid-glass';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
+import { GUEST_STARTING_CHIPS, useAuth } from '../context/AuthContext';
+import { useSettings } from '../context/SettingsContext';
+import { copyText, formatNumber, translateServerError } from '../lib/format';
+
+function StatCard({ label, value, tone = 'neutral' }) {
+  const toneClass =
+    tone === 'positive'
+      ? 'text-[#93c5fd]'
+      : tone === 'negative'
+        ? 'text-[#f3a6a6]'
+        : 'text-[#edf3fb]';
+  return (
+    <GlassCard surface="frosted" className="min-w-0 rounded-2xl p-4">
+      <p className="truncate text-[11px] font-medium uppercase tracking-[0.12em] text-[#8ea3bf]">{label}</p>
+      <p className={`mt-2 text-xl font-semibold tracking-[-0.03em] tabular-nums ${toneClass}`}>{value}</p>
+    </GlassCard>
+  );
+}
 
 export default function Lobby({ connected, reconnecting, error, onCreateRoom, onJoinRoom }) {
-  const [playerName, setPlayerName] = useState(() => loadSavedName());
+  const { user, stats, wallet } = useAuth();
+  const { t, language } = useSettings();
   const [roomCode, setRoomCode] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const handleCreate = async (e) => {
-    e.preventDefault();
-    if (!playerName.trim() || busy) return;
+  const handleCreate = async (event) => {
+    if (busy || !user) return;
     setBusy(true);
-    await onCreateRoom(playerName.trim());
+    await onCreateRoom(user.displayName, event.currentTarget);
     setBusy(false);
   };
 
-  const handleJoin = async (e) => {
-    e.preventDefault();
-    if (!playerName.trim() || !roomCode.trim() || busy) return;
+  const handleJoin = async (event) => {
+    event.preventDefault();
+    const code = roomCode.trim().toUpperCase();
+    if (busy || code.length < 4) return;
     setBusy(true);
-    await onJoinRoom(roomCode.trim().toUpperCase(), playerName.trim());
+    await onJoinRoom(code, user.displayName, event.nativeEvent.submitter || event.currentTarget);
     setBusy(false);
   };
 
   return (
-    <div className="min-h-screen w-full bg-slate-950 flex flex-col items-center justify-center p-4 relative overflow-hidden">
-      {/* Decorative emerald glow */}
-      <div className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[560px] h-[360px] rounded-full bg-emerald-600/20 blur-3xl" />
-
-      <div className="w-full max-w-md relative z-10">
-        {/* Header */}
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-800 shadow-lg shadow-emerald-950/60 border border-emerald-400/30 mb-3">
-            <Spade className="w-7 h-7 text-white fill-white/90" />
-          </div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-white">
-            Texas Hold&apos;em <span className="text-emerald-400">Poker</span>
-          </h1>
-          <p className="text-slate-400 text-sm mt-1">
-            Chơi cùng bạn bè &amp; Bot AI — không cần đăng nhập
+    <div className="flex flex-col gap-8">
+      <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-[-0.04em] text-[#f0f5fc]">{t('lobby')}</h1>
+          <p className="mt-1 text-sm text-[#94a8c4]">
+            {user.isGuest
+              ? `${t('guestMode')} · ${formatNumber(GUEST_STARTING_CHIPS, language)} ${t('chips')}`
+              : `${t('playingAs', { name: user.displayName })} · ${formatNumber(wallet?.balance ?? 0, language)} ${t('chips')}`}
           </p>
         </div>
-
-        {/* Main Card */}
-        <div className="bg-slate-900/90 backdrop-blur border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5">
-          {/* Connection status */}
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-400">Trạng thái máy chủ</span>
-            <span
-              className={`inline-flex items-center gap-1.5 font-medium ${
-                connected ? 'text-emerald-400' : 'text-amber-400'
-              }`}
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  connected ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'
-                }`}
-              />
-              {reconnecting ? 'Đang khôi phục phiên chơi...' : connected ? 'Đã kết nối' : 'Đang kết nối...'}
-            </span>
-          </div>
-
-          {error && (
-            <div className="rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-sm px-3.5 py-2.5">
-              {error}
-            </div>
+        <div className="flex items-center gap-2 text-xs text-[#94a8c4]">
+          {connected ? (
+            <Wifi className="size-3.5 text-[#7dd3fc]" />
+          ) : (
+            <WifiOff className="size-3.5 text-[#f0b36b]" />
           )}
+          <span>
+            {reconnecting
+              ? t('statusReconnecting')
+              : connected
+                ? t('statusConnected')
+                : t('statusConnecting')}
+          </span>
+        </div>
+      </section>
 
-          {/* Display Name */}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-400/25 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+        >
+          {translateServerError(error, t)}
+        </div>
+      )}
+
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard label={t('handsPlayed')} value={formatNumber(stats?.handsPlayed ?? 0, language)} />
+        <StatCard label={t('handsWon')} value={formatNumber(stats?.handsWon ?? 0, language)} />
+        <StatCard
+          label={t('netChips')}
+          value={formatNumber(stats?.chipsNet ?? 0, language)}
+          tone={(stats?.chipsNet ?? 0) > 0 ? 'positive' : (stats?.chipsNet ?? 0) < 0 ? 'negative' : 'neutral'}
+        />
+        <StatCard label={t('bestHand')} value={formatNumber(stats?.bestHandNet ?? 0, language)} />
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div className="panel flex flex-col justify-between gap-6 rounded-2xl p-5 sm:p-6">
           <div>
-            <label htmlFor="playerName" className="block text-sm font-medium text-slate-300 mb-1.5">
-              Tên hiển thị của bạn
-            </label>
-            <input
-              id="playerName"
-              type="text"
-              maxLength={20}
-              value={playerName}
-              onChange={(e) => setPlayerName(e.target.value)}
-              placeholder="VD: Minh, Hoàng, ProPoker..."
-              className="w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition"
-            />
+            <div className="mb-4 flex size-10 items-center justify-center rounded-xl border border-[#7fb3ff]/25 bg-[#0c1b33] text-[#9ecbff]">
+              <Plus className="size-5" />
+            </div>
+            <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#f0f5fc]">{t('createRoomTitle')}</h2>
+            <p className="mt-1 max-w-sm text-sm leading-relaxed text-[#8ea3bf]">{t('createRoomSubtitle')}</p>
           </div>
-
-          {/* Create Room */}
-          <button
-            type="button"
-            disabled={!connected || !playerName.trim() || busy}
+          <GlassButton
+            size="lg"
+            material="tinted"
+            className="w-full bg-[#2563eb] text-white sm:w-auto"
+            icon={<Play className="size-4" />}
+            iconPosition="start"
             onClick={handleCreate}
-            className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-bold py-3.5 px-4 shadow-lg shadow-emerald-950/50 transition active:scale-[0.99]"
+            disabled={!connected || busy}
           >
-            <PlusCircle className="w-5 h-5" />
-            Tạo phòng mới
-          </button>
+            {busy ? t('loading') : t('createRoom')}
+          </GlassButton>
+        </div>
 
-          {/* Divider */}
-          <div className="relative flex items-center py-1">
-            <div className="flex-grow border-t border-slate-800" />
-            <span className="flex-shrink mx-3 text-xs uppercase tracking-wider text-slate-500">
-              hoặc vào bằng mã phòng
-            </span>
-            <div className="flex-grow border-t border-slate-800" />
+        <form className="panel flex flex-col justify-between gap-6 rounded-2xl p-5 sm:p-6" onSubmit={handleJoin}>
+          <div>
+            <div className="mb-4 flex size-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-[#c9d8ee]">
+              <Users className="size-5" />
+            </div>
+            <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#f0f5fc]">{t('joinRoomTitle')}</h2>
+            <p className="mt-1 max-w-sm text-sm leading-relaxed text-[#8ea3bf]">{t('joinRoomSubtitle')}</p>
           </div>
 
-          {/* Join Room */}
-          <form onSubmit={handleJoin} className="flex gap-2">
-            <input
-              type="text"
-              maxLength={6}
-              value={roomCode}
-              onChange={(e) => setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-              placeholder="Mã 6 ký tự"
-              className="flex-1 rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 text-center font-mono text-base font-bold tracking-[0.25em] text-amber-300 placeholder-slate-600 uppercase focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20 transition"
-            />
-            <button
+          <div className="flex flex-col gap-2 @container sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1">
+              <GlassInput
+                aria-label={t('roomCode')}
+                size="lg"
+                value={roomCode}
+                onValueChange={(value) =>
+                  setRoomCode(String(value).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))
+                }
+                placeholder={t('roomCodePlaceholder')}
+                className="w-full"
+                inputClassName="font-mono uppercase tracking-[0.22em]"
+                maxLength={6}
+                clearable={false}
+              />
+            </div>
+            <GlassButton
               type="submit"
-              disabled={!connected || !playerName.trim() || roomCode.trim().length < 4 || busy}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-45 disabled:cursor-not-allowed border border-slate-700 text-white font-semibold px-5 py-3 transition active:scale-[0.99]"
+              size="lg"
+              material="tinted"
+              className="bg-[#1e3a6b] text-[#e8f1fc]"
+              disabled={!connected || busy || roomCode.trim().length < 4}
             >
-              <LogIn className="w-4 h-4" />
-              Vào bàn
-            </button>
-          </form>
-        </div>
+              {t('joinRoom')}
+            </GlassButton>
+          </div>
+        </form>
+      </section>
 
-        {/* Highlights */}
-        <div className="grid grid-cols-2 gap-2.5 mt-4 text-xs text-slate-400">
-          <div className="flex items-center gap-2 bg-slate-900/60 border border-slate-800/80 rounded-xl px-3 py-2">
-            <Users className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>Bàn 2 – 6 người chơi</span>
+      {user.isGuest ? (
+        <section className="panel rounded-2xl p-5 sm:p-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-[#eef4fc]">{t('guestHistory')}</h2>
+              <p className="mt-1 max-w-xl text-sm leading-relaxed text-[#8ea3bf]">
+                {t('guestNoFriends')}
+              </p>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-[#7fb3ff]/25 bg-[#0a1628] px-3 py-1 text-xs font-medium text-[#a8c9ff]">
+              <Coins className="size-3.5" />
+              {formatNumber(GUEST_STARTING_CHIPS, language)} {t('chips')}
+            </span>
           </div>
-          <div className="flex items-center gap-2 bg-slate-900/60 border border-slate-800/80 rounded-xl px-3 py-2">
-            <Bot className="w-4 h-4 text-cyan-400 shrink-0" />
-            <span>Bot AI thông minh</span>
+
+          {stats?.recent?.length ? (
+            <ul className="mt-4 divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.02]">
+              {stats.recent.map((item, index) => (
+                <li
+                  key={`${item.roomCode}-${item.handNumber}-${item.at}-${index}`}
+                  className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-[#eef4fc]">
+                      {t('room')} {item.roomCode} · {t('hand')} #{item.handNumber}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#8ea3bf]">
+                      {new Intl.DateTimeFormat(language === 'vi' ? 'vi-VN' : 'en-US', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      }).format(item.at)}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 font-mono font-semibold tabular-nums ${
+                      item.net > 0
+                        ? 'text-[#93c5fd]'
+                        : item.net < 0
+                          ? 'text-[#f3a6a6]'
+                          : 'text-[#e8eef8]'
+                    }`}
+                  >
+                    {item.net > 0 ? '+' : ''}
+                    {formatNumber(item.net, language)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-4 rounded-xl border border-dashed border-white/10 px-3 py-4 text-center text-sm text-[#8ea3bf]">
+              {t('guestHistoryEmpty')}
+            </p>
+          )}
+        </section>
+      ) : (
+        <section className="panel flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div>
+            <h2 className="text-sm font-semibold text-[#eef4fc]">{t('friends')}</h2>
+            <p className="mt-1 text-sm text-[#8ea3bf]">{t('noFriendsHint')}</p>
           </div>
-          <div className="flex items-center gap-2 bg-slate-900/60 border border-slate-800/80 rounded-xl px-3 py-2">
-            <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-            <span>Đếm ngược 30s / lượt</span>
+          <div className="flex items-center gap-2">
+            <GlassButton
+              size="md"
+              icon={<Copy className="size-4" />}
+              iconPosition="start"
+              onClick={async () => {
+                if (await copyText(user.username)) {
+                  // copied state is intentionally quiet; the action is non-destructive
+                }
+              }}
+            >
+              @{user.username}
+            </GlassButton>
           </div>
-          <div className="flex items-center gap-2 bg-slate-900/60 border border-slate-800/80 rounded-xl px-3 py-2">
-            <ShieldCheck className="w-4 h-4 text-violet-400 shrink-0" />
-            <span>Tự động Reconnect</span>
-          </div>
-        </div>
-      </div>
+        </section>
+      )}
     </div>
   );
 }

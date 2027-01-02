@@ -1,47 +1,45 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Coins, Flame, Hand, ShieldAlert } from 'lucide-react';
+import { GlassButton } from '@/components/liquid-glass';
+import { useSettings } from '../context/SettingsContext';
+import { formatNumber } from '../lib/format';
+import { playSound } from '../lib/sound';
 
-export default function ActionBar({
-  gameState,
-  mySeat,
-  serverOffsetMs,
-  actionPending,
-  onAction,
-  onRebuy,
-}) {
+export default function ActionBar({ gameState, mySeat, serverOffsetMs, actionPending, onAction, onRebuy }) {
+  const { t, language, sound } = useSettings();
   const valid = gameState.validActions;
   const isMyTurn = Boolean(valid && gameState.currentTurnPlayerId === gameState.myPlayerId);
-
   const [raiseAmount, setRaiseAmount] = useState(0);
   const [remainingMs, setRemainingMs] = useState(30000);
 
-  // Sync slider default to minRaiseTo whenever turn or validActions change
   useEffect(() => {
-    if (valid && valid.canRaise) {
-      setRaiseAmount(valid.minRaiseTo);
-    }
+    if (valid && valid.canRaise) setRaiseAmount(valid.minRaiseTo);
   }, [valid?.minRaiseTo, valid?.maxRaiseTo, valid?.canRaise, gameState.currentTurnPlayerId, gameState.stage]);
 
-  // Monitor server turnDeadline so action buttons lock immediately when countdown reaches 0
   useEffect(() => {
     if (!isMyTurn || !gameState.turnDeadline) {
       setRemainingMs(30000);
-      return;
+      return undefined;
     }
-
     const tick = () => {
-      const ms = Math.max(0, gameState.turnDeadline - (Date.now() + serverOffsetMs));
-      setRemainingMs(ms);
+      setRemainingMs(Math.max(0, gameState.turnDeadline - (Date.now() + serverOffsetMs)));
     };
     tick();
     const id = setInterval(tick, 100);
     return () => clearInterval(id);
   }, [isMyTurn, gameState.turnDeadline, serverOffsetMs]);
 
+  useEffect(() => {
+    if (isMyTurn) playSound('turn', sound);
+  }, [isMyTurn, gameState.stage, gameState.handNumber, sound]);
+
   const isTimerExpired = isMyTurn && Boolean(gameState.turnDeadline) && remainingMs <= 0;
+  const act = (action, amount) => {
+    playSound('chip', sound);
+    onAction(action, amount);
+  };
   const controlsDisabled = !isMyTurn || actionPending || isTimerExpired;
 
-  // Between hands: offer Rebuy if player busted
   const canRebuy =
     mySeat &&
     mySeat.chips <= 0 &&
@@ -49,96 +47,75 @@ export default function ActionBar({
 
   if (canRebuy) {
     return (
-      <div className="w-full bg-slate-950/95 border-t border-slate-800 px-4 py-3 flex items-center justify-center z-30 shrink-0">
-        <button
-          type="button"
+      <div className="flex w-full shrink-0 items-center justify-center border-t border-white/[0.07] bg-[#060b16]/90 px-4 py-3">
+        <GlassButton
+          size="lg"
+          material="tinted"
+          className="bg-[#2563eb] text-white"
+          icon={<Coins className="size-4" />}
+          iconPosition="start"
           onClick={onRebuy}
-          className="inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm px-5 py-2.5 shadow-lg transition active:scale-95"
         >
-          <Coins className="w-4 h-4" />
-          <span>Bạn đã hết chip — Nạp thêm +{gameState.startingChips.toLocaleString('en-US')} chip</span>
-        </button>
+          {t('rebuy', { amount: formatNumber(gameState.startingChips, language) })}
+        </GlassButton>
       </div>
     );
   }
 
   if (!isMyTurn) {
     const activeTurnSeat =
-      gameState.currentTurnSeatIndex !== null
-        ? gameState.seats[gameState.currentTurnSeatIndex]
-        : null;
-
+      gameState.currentTurnSeatIndex !== null ? gameState.seats[gameState.currentTurnSeatIndex] : null;
+    let message = t('waitingForStart');
+    if (gameState.stage === 'SHOWDOWN') {
+      message = t('handOver', { number: gameState.handNumber });
+    } else if (gameState.stage === 'WAITING') {
+      message = t('waitingForStart');
+    } else if (activeTurnSeat) {
+      message = t('waitingForPlayer', { name: activeTurnSeat.name });
+    } else {
+      message = t('waitingForHost');
+    }
     return (
-      <div className="w-full bg-slate-950/95 border-t border-slate-800 px-4 py-3 flex items-center justify-center text-xs sm:text-sm text-slate-400 z-30 shrink-0">
-        {gameState.stage === 'WAITING' ? (
-          <span>Đang ở sảnh bàn chơi — chờ chủ phòng bấm Bắt đầu</span>
-        ) : gameState.stage === 'SHOWDOWN' ? (
-          <span>Kết thúc ván #{gameState.handNumber} — chuẩn bị ván tiếp theo...</span>
-        ) : activeTurnSeat ? (
-          <span>
-            Đang chờ lượt của <strong className="text-emerald-300">{activeTurnSeat.name}</strong>...
-          </span>
-        ) : (
-          <span>Đang chia bài chung...</span>
-        )}
+      <div className="flex w-full shrink-0 items-center justify-center border-t border-white/[0.07] bg-[#060b16]/90 px-4 py-4 text-xs text-[#8ea3bf] sm:text-sm">
+        {message}
       </div>
     );
   }
 
   const pot = gameState.pot || 0;
   const toCall = valid.toCall || 0;
-  const clampRaise = (val) =>
-    Math.max(valid.minRaiseTo, Math.min(valid.maxRaiseTo, Math.floor(val)));
-
-  // Standard poker pot-sized bet calculation: currentHighestBet + fraction * (pot + toCall)
+  const clampRaise = (value) =>
+    Math.max(valid.minRaiseTo, Math.min(valid.maxRaiseTo, Math.floor(value)));
   const halfPotTarget = clampRaise(valid.currentHighestBet + Math.floor((pot + toCall) * 0.5));
   const fullPotTarget = clampRaise(valid.currentHighestBet + Math.floor(pot + toCall));
-
   const isBettingFirst = valid.currentHighestBet === 0;
   const raiseIsAllIn = valid.canRaise && raiseAmount >= valid.maxRaiseTo;
 
   return (
-    <div className="w-full bg-slate-950/95 backdrop-blur border-t border-emerald-500/30 px-3 sm:px-5 py-2.5 sm:py-3 z-30 shrink-0 shadow-[0_-8px_30px_rgba(0,0,0,0.6)]">
-      <div className="max-w-3xl mx-auto flex flex-col gap-2">
-        {/* Raise Slider + Quick Bet Buttons */}
+    <div className="w-full shrink-0 border-t border-white/[0.07] bg-[#060b16]/95 px-3 py-2.5 backdrop-blur-xl sm:px-5 sm:py-3">
+      <div className="mx-auto flex max-w-3xl flex-col gap-2">
         {valid.canRaise && (
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <button
-                type="button"
-                disabled={controlsDisabled}
-                onClick={() => setRaiseAmount(valid.minRaiseTo)}
-                className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-[11px] font-semibold text-slate-200 border border-slate-700 transition"
-              >
-                Min
-              </button>
-              <button
-                type="button"
-                disabled={controlsDisabled}
-                onClick={() => setRaiseAmount(halfPotTarget)}
-                className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-[11px] font-semibold text-amber-200 border border-amber-500/30 transition"
-              >
-                1/2 Pot
-              </button>
-              <button
-                type="button"
-                disabled={controlsDisabled}
-                onClick={() => setRaiseAmount(fullPotTarget)}
-                className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-[11px] font-semibold text-amber-300 border border-amber-400/40 transition"
-              >
-                Full Pot
-              </button>
-              <button
-                type="button"
-                disabled={controlsDisabled}
-                onClick={() => setRaiseAmount(valid.maxRaiseTo)}
-                className="px-2 py-1 rounded-lg bg-fuchsia-500/20 hover:bg-fuchsia-500/30 disabled:opacity-40 text-[11px] font-bold text-fuchsia-200 border border-fuchsia-400/40 transition"
-              >
-                All-In
-              </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                [t('min'), valid.minRaiseTo],
+                [t('halfPot'), halfPotTarget],
+                [t('fullPot'), fullPotTarget],
+                [t('allIn'), valid.maxRaiseTo],
+              ].map(([label, value]) => (
+                <button
+                  key={label}
+                  type="button"
+                  disabled={controlsDisabled}
+                  onClick={() => setRaiseAmount(value)}
+                  className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-1 text-[11px] font-medium text-[#c9d8ee] transition hover:bg-white/[0.07] disabled:opacity-40"
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
-            <div className="flex items-center gap-2.5 flex-1 min-w-[160px]">
+            <div className="flex min-w-[180px] flex-1 items-center gap-2.5">
               <input
                 type="range"
                 className="raise-slider flex-1"
@@ -147,99 +124,95 @@ export default function ActionBar({
                 max={valid.maxRaiseTo}
                 step={Math.min(5, Math.max(1, valid.maxRaiseTo - valid.minRaiseTo))}
                 value={raiseAmount}
-                onChange={(e) => setRaiseAmount(Number(e.target.value))}
+                onChange={(event) => setRaiseAmount(Number(event.target.value))}
               />
-              <span className="font-mono font-bold text-amber-300 text-sm min-w-[60px] text-right">
-                {raiseAmount.toLocaleString('en-US')}
+              <span className="min-w-[64px] text-right font-mono text-sm font-semibold text-[#cfe4ff]">
+                {formatNumber(raiseAmount, language)}
               </span>
             </div>
           </div>
         )}
 
-        {/* Primary Action Buttons */}
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-          {/* Fold */}
-          <button
-            type="button"
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <GlassButton
+            size="lg"
+            material="tinted"
+            className="w-full bg-[#5a2429] text-rose-50"
+            icon={<ShieldAlert className="size-4" />}
+            iconPosition="start"
             disabled={controlsDisabled}
-            onClick={() => onAction('fold')}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm py-3 px-3 shadow transition active:scale-[0.98]"
+            onClick={() => act('fold')}
           >
-            <ShieldAlert className="w-4 h-4 hidden sm:inline" />
-            <span>Fold</span>
-          </button>
+            {t('fold')}
+          </GlassButton>
 
-          {/* Check or Call */}
           {valid.canCheck ? (
-            <button
-              type="button"
+            <GlassButton
+              size="lg"
+              material="tinted"
+              className="w-full bg-[#2563eb] text-white"
+              icon={<Hand className="size-4" />}
+              iconPosition="start"
               disabled={controlsDisabled}
-              onClick={() => onAction('check')}
-              className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm py-3 px-3 shadow transition active:scale-[0.98]"
+              onClick={() => act('check')}
             >
-              <Hand className="w-4 h-4 hidden sm:inline" />
-              <span>Check</span>
-            </button>
+              {t('check')}
+            </GlassButton>
           ) : (
-            <button
-              type="button"
+            <GlassButton
+              size="lg"
+              material="tinted"
+              className="w-full bg-[#0369a1] text-white"
               disabled={controlsDisabled || !valid.canCall}
-              onClick={() => onAction('call')}
-              className="flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm py-3 px-3 shadow transition active:scale-[0.98]"
+              onClick={() => act('call')}
             >
-              <span>
-                Call{' '}
-                {valid.callAmount > 0 ? valid.callAmount.toLocaleString('en-US') : ''}
-              </span>
-            </button>
+              {t('call')} {valid.callAmount > 0 ? formatNumber(valid.callAmount, language) : ''}
+            </GlassButton>
           )}
 
-          {/* Raise / Bet */}
           {valid.canRaise ? (
-            <button
-              type="button"
+            <GlassButton
+              size="lg"
+              material="tinted"
+              className="w-full bg-[#0284c7] text-white"
               disabled={controlsDisabled}
-              onClick={() =>
-                raiseIsAllIn ? onAction('allin') : onAction('raise', raiseAmount)
-              }
-              className="flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold text-sm py-3 px-3 shadow transition active:scale-[0.98]"
+              onClick={() => (raiseIsAllIn ? act('allin') : act('raise', raiseAmount))}
             >
-              <span>
-                {raiseIsAllIn
-                  ? `All-In ${raiseAmount.toLocaleString('en-US')}`
-                  : `${isBettingFirst ? 'Bet' : 'Raise'} ${raiseAmount.toLocaleString('en-US')}`}
-              </span>
-            </button>
+              {raiseIsAllIn
+                ? `${t('allIn')} ${formatNumber(raiseAmount, language)}`
+                : `${isBettingFirst ? t('bet') : t('raise')} ${formatNumber(raiseAmount, language)}`}
+            </GlassButton>
           ) : (
-            <button
-              type="button"
+            <GlassButton
+              size="lg"
+              material="tinted"
+              className="w-full bg-[#6d28d9] text-white"
+              icon={<Flame className="size-4" />}
+              iconPosition="start"
               disabled={controlsDisabled || !valid.canAllIn}
-              onClick={() => onAction('allin')}
-              className="flex items-center justify-center gap-1.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-sm py-3 px-3 shadow transition active:scale-[0.98]"
+              onClick={() => act('allin')}
             >
-              <Flame className="w-4 h-4 hidden sm:inline" />
-              <span>All-In</span>
-            </button>
+              {t('allIn')}
+            </GlassButton>
           )}
 
-          {/* Dedicated All-In shortcut on Desktop */}
           {valid.canRaise && (
-            <button
-              type="button"
+            <GlassButton
+              size="lg"
+              material="tinted"
+              className="hidden w-full bg-[#6d28d9] text-white sm:inline-flex"
+              icon={<Flame className="size-4" />}
+              iconPosition="start"
               disabled={controlsDisabled || !valid.canAllIn}
-              onClick={() => onAction('allin')}
-              className="hidden sm:flex items-center justify-center gap-1.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-sm py-3 px-3 shadow transition active:scale-[0.98]"
+              onClick={() => act('allin')}
             >
-              <Flame className="w-4 h-4" />
-              <span>All-In ({valid.playerChips.toLocaleString('en-US')})</span>
-            </button>
+              {t('allIn')} ({formatNumber(valid.playerChips, language)})
+            </GlassButton>
           )}
         </div>
 
         {isTimerExpired && (
-          <p className="text-center text-[11px] text-rose-400 font-semibold">
-            Đã hết 30 giây — máy chủ đang xử lý tự động...
-          </p>
+          <p className="text-center text-[11px] text-rose-300">{t('timerExpired')}</p>
         )}
       </div>
     </div>

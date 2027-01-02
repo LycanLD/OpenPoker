@@ -24,14 +24,28 @@ It includes the Vietnamese-ready lobby/table UI, 30-second turn timer, bot AI, r
 - Legacy room/game logic: `web/server/` (`roomManager.js`, `gameEngine.js`, `potManager.js`, `botAI.js`, `deck.js`)
 - Worker/DO bridge: `src/do/WebPokerDO.ts`
 
-The web game is intentionally separate from the account/wallet backend. It uses display names and in-memory rooms. Because it runs in one Durable Object without persistence, active rooms are lost if that object is evicted or the Worker is redeployed. The REST account API and D1 wallet ledger remain available under `/api/`.
+The web game supports account sessions and a browser-bound guest mode. The React client uses the Liquid Glass UI component kit and includes:
+
+- Login and registration pages using the existing `/api/auth/*` cookie sessions, plus play-as-guest access
+- Guest tables start with 500 chips; guest stats/history stay in the current browser and the friends UI is hidden
+- Account lobby with persistent web-game stats from D1
+- Settings for Vietnamese/English, sound, 4-color deck, and reduced motion
+- Friends page with user search, requests, accept/decline, and removal for accounts
+- Blue-toned theme, smoother page/auth transitions, and a responsive bottom tab bar
+- Localized hand evaluations (including Royal Flush) and server errors
+- Card deal animations from the deck, showdown flips, and reveal movement toward the table
+
+Web-game rooms run in one Durable Object and are persisted to its SQLite storage, so active hands survive Worker redeploys and DO evictions. Sessions are scoped per account or guest ID and reconnect restores hole cards/chips. The web-game Durable Object is still non-hibernating while sockets are connected.
+
+The REST account API and D1 wallet ledger remain available under `/api/`; web-game chips stay in-memory per table and are not linked to the D1 wallet.
 
 Build and deploy both the web game and Worker:
 
 ```bash
 npm run build:web   # installs client deps + builds to web/client/dist
 npm run deploy      # builds web + runs wrangler deploy
-npm run test:web    # legacy game-engine tests
+npm run test:web    # room manager, bot AI, timer, privacy, persistence tests
+npm run smoke:web   # authenticated WebSocket + friends + stats smoke test
 ```
 
 ## Architecture

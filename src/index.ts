@@ -12,6 +12,7 @@ import {
   type AuthContext,
 } from "./auth";
 import {
+  areFriends,
   envInt,
   getLatestTableSession,
   getLedger,
@@ -22,10 +23,15 @@ import {
   getUserById,
   getUserByUsername,
   getWallet,
+  updateUserProfile,
+  getWebGameStats,
+  listFriendRequests,
+  listFriends,
   listLeaderboard,
   listOpenTables,
   publicUser,
   rowToTableConfig,
+  searchUsers,
   type TableRow,
   type TableSessionRow,
   type UserRow,
@@ -343,6 +349,40 @@ async function handleLogin(request: Request, env: Env): Promise<Response> {
   );
 }
 
+async function handleUpdateProfile(request: Request, env: Env): Promise<Response> {
+  const auth = await requireAuth(request, env);
+  const body = await readJson<Record<string, unknown>>(request);
+  const username = body.username;
+  if (!isValidUsername(username)) {
+    throw new ApiError(400, "INVALID_USERNAME", "Username must be 3-20 letters, numbers, _ or -.");
+  }
+  const existing = await getUserByUsername(env, username);
+  if (existing && existing.id !== auth.user.id) {
+    throw new ApiError(409, "USERNAME_TAKEN", "That username is already taken.");
+  }
+  const displayName = body.displayName;
+  if (!isValidDisplayName(displayName)) {
+    throw new ApiError(400, "INVALID_DISPLAY_NAME", "Display name must be 1-24 visible characters.");
+  }
+  const avatarUrl = body.avatarUrl;
+  if (avatarUrl !== null && avatarUrl !== undefined && typeof avatarUrl !== "string") {
+    throw new ApiError(400, "INVALID_AVATAR", "Avatar must be an image data URL or empty.");
+  }
+  const normalizedAvatar = typeof avatarUrl === "string" && avatarUrl ? avatarUrl : null;
+  if (normalizedAvatar && (!/^data:image\/(png|jpeg|webp|gif);base64,/.test(normalizedAvatar) || normalizedAvatar.length > 350_000)) {
+    throw new ApiError(400, "INVALID_AVATAR", "Avatar image must be a supported image under 256 KB.");
+  }
+  try {
+    await updateUserProfile(env, auth.user.id, username.trim(), displayName.trim(), normalizedAvatar);
+  } catch (error) {
+    if (isUniqueError(error)) throw new ApiError(409, "USERNAME_TAKEN", "That username is already taken.");
+    throw error;
+  }
+  const user = await getUserById(env, auth.user.id);
+  if (!user) throw new ApiError(404, "USER_NOT_FOUND", "User not found.");
+  return jsonResponse({ user: publicUser(user), wallet: await getWallet(env, user.id) });
+}
+
 async function handleLogout(request: Request, env: Env): Promise<Response> {
   const token = extractToken(request);
   if (token) await revokeToken(env, token.token);
@@ -353,6 +393,13 @@ async function handleLogout(request: Request, env: Env): Promise<Response> {
 
 async function handleMe(request: Request, env: Env): Promise<Response> {
   const auth = await requireAuth(request, env);
+  const wallet = await getWallet(env, auth.user.id);
+  return jsonResponse(accountPayload(auth.user, wallet));
+}
+
+async function handleSession(request: Request, env: Env): Promise<Response> {
+  const auth = await authenticate(request, env);
+  if (!auth) return jsonResponse({ user: null, wallet: null });
   const wallet = await getWallet(env, auth.user.id);
   return jsonResponse(accountPayload(auth.user, wallet));
 }
@@ -837,12 +884,38 @@ async function handleHistory(request: Request, env: Env, tableIdValue: string): 
 }
 
 async function handleWebGameSocket(request: Request, env: Env): Promise<Response> {
+  const auth = await authenticate(request, env);
   const upgrade = request.headers.get("Upgrade");
   if (!upgrade || upgrade.toLowerCase() !== "websocket") {
     throw new ApiError(426, "UPGRADE_REQUIRED", "Expected a WebSocket upgrade request.");
   }
+  const headers = new Headers(request.headers);
+  let userId: string;
+  let displayName: string;
+  let guest = false;
+  if (auth) {
+    userId = auth.user.id;
+    displayName = auth.user.display_name;
+  } else {
+    const url = new URL(request.url);
+    const guestId = url.searchParams.get("guestId") || "";
+    const guestName = (url.searchParams.get("guestName") || "").trim().slice(0, 20);
+    if (!/^guest_[a-zA-Z0-9-]{8,64}$/.test(guestId) || !guestName) {
+      throw new ApiError(401, "UNAUTHENTICATED", "Log in or start a guest session to play.");
+    }
+    userId = guestId;
+    displayName = guestName;
+    guest = true;
+  }
+  headers.set("x-openpoker-user-id", userId);
+  headers.set("x-openpoker-display-name", displayName);
+  if (guest) headers.set("x-openpoker-guest", "1");
+  else headers.delete("x-openpoker-guest");
+  headers.delete("Cookie");
+  headers.delete("Authorization");
+  const doRequest = new Request(new URL(request.url), { method: "GET", headers });
   try {
-    return await webGameStub(env).fetch(request);
+    return await webGameStub(env).fetch(doRequest);
   } catch (error) {
     console.error("Web game WebSocket failed:", error);
     throw new ApiError(502, "WEB_GAME_UNAVAILABLE", "The web game table server is unavailable.");
@@ -869,6 +942,149 @@ async function handleWebSocket(request: Request, env: Env, tableIdValue: string)
   const internalUrl = new URL(`https://table.internal/${encodeURIComponent(tableIdValue)}/ws`);
   const doRequest = new Request(internalUrl, { method: "GET", headers });
   return tableStub(env, tableIdValue).fetch(doRequest);
+}
+
+async function handleFriends(request: Request, env: Env): Promise<Response> {
+  const auth = await requireAuth(request, env);
+  const [friends, requests] = await Promise.all([
+    listFriends(env, auth.user.id),
+    listFriendRequests(env, auth.user.id),
+  ]);
+  return jsonResponse({
+    friends,
+    incoming: requests.incoming,
+    outgoing: requests.outgoing,
+  });
+}
+
+async function handleSearchUsers(request: Request, env: Env): Promise<Response> {
+  const auth = await requireAuth(request, env);
+  const url = new URL(request.url);
+  const query = (url.searchParams.get("q") ?? "").trim();
+  if (query.length < 2) return jsonResponse({ users: [] });
+  const users = await searchUsers(env, query, auth.user.id, 8);
+  return jsonResponse({ users });
+}
+
+async function handleFriendRequest(request: Request, env: Env): Promise<Response> {
+  const auth = await requireAuth(request, env);
+  const body = await readJson<Record<string, unknown>>(request);
+  const targetId = typeof body.userId === "string" ? body.userId.trim() : "";
+  if (!targetId) throw new ApiError(400, "INVALID_INPUT", "userId is required.");
+  if (targetId === auth.user.id) {
+    throw new ApiError(400, "SELF_FRIEND", "You cannot add yourself as a friend.");
+  }
+  const target = await getUserById(env, targetId);
+  if (!target) throw new ApiError(404, "USER_NOT_FOUND", "User not found.");
+  if (await areFriends(env, auth.user.id, targetId)) {
+    throw new ApiError(409, "ALREADY_FRIENDS", "You are already friends.");
+  }
+
+  const now = Date.now();
+  const existing = await env.DB.prepare(
+    `SELECT id, from_user_id, to_user_id, status
+     FROM friend_requests
+     WHERE status = 'pending' AND (
+       (from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?)
+     )
+     LIMIT 1`,
+  )
+    .bind(auth.user.id, targetId, targetId, auth.user.id)
+    .first<{ id: string; from_user_id: string; to_user_id: string; status: string }>();
+
+  if (existing) {
+    if (existing.from_user_id === auth.user.id) {
+      throw new ApiError(409, "REQUEST_PENDING", "Friend request is already pending.");
+    }
+    await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE friend_requests SET status = 'accepted', responded_at = ? WHERE id = ?`,
+      ).bind(now, existing.id),
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO friendships (user_id, friend_id, created_at) VALUES (?, ?, ?)`,
+      ).bind(auth.user.id, targetId, now),
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO friendships (user_id, friend_id, created_at) VALUES (?, ?, ?)`,
+      ).bind(targetId, auth.user.id, now),
+    ]);
+    return jsonResponse({ ok: true, status: "accepted" });
+  }
+
+  const requestId = `fr_${crypto.randomUUID()}`;
+  try {
+    await env.DB.prepare(
+      `INSERT INTO friend_requests (id, from_user_id, to_user_id, status, created_at)
+       VALUES (?, ?, ?, 'pending', ?)`,
+    )
+      .bind(requestId, auth.user.id, targetId, now)
+      .run();
+  } catch (error) {
+    if (isUniqueError(error)) {
+      throw new ApiError(409, "REQUEST_PENDING", "Friend request is already pending.");
+    }
+    throw error;
+  }
+  return jsonResponse({ ok: true, status: "pending", requestId }, 201);
+}
+
+async function handleFriendRespond(request: Request, env: Env): Promise<Response> {
+  const auth = await requireAuth(request, env);
+  const body = await readJson<Record<string, unknown>>(request);
+  const requestId = typeof body.requestId === "string" ? body.requestId.trim() : "";
+  if (!requestId || typeof body.accept !== "boolean") {
+    throw new ApiError(400, "INVALID_INPUT", "requestId and accept are required.");
+  }
+  const friendRequest = await env.DB.prepare(
+    `SELECT id, from_user_id, to_user_id, status
+     FROM friend_requests WHERE id = ? AND to_user_id = ? AND status = 'pending'`,
+  )
+    .bind(requestId, auth.user.id)
+    .first<{ id: string; from_user_id: string; to_user_id: string; status: string }>();
+  if (!friendRequest) {
+    throw new ApiError(404, "REQUEST_NOT_FOUND", "Friend request not found.");
+  }
+  const now = Date.now();
+  if (!body.accept) {
+    await env.DB.prepare(
+      `UPDATE friend_requests SET status = 'declined', responded_at = ? WHERE id = ?`,
+    )
+      .bind(now, requestId)
+      .run();
+    return jsonResponse({ ok: true, status: "declined" });
+  }
+  await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE friend_requests SET status = 'accepted', responded_at = ? WHERE id = ?`,
+    ).bind(now, requestId),
+    env.DB.prepare(
+      `INSERT OR IGNORE INTO friendships (user_id, friend_id, created_at) VALUES (?, ?, ?)`,
+    ).bind(auth.user.id, friendRequest.from_user_id, now),
+    env.DB.prepare(
+      `INSERT OR IGNORE INTO friendships (user_id, friend_id, created_at) VALUES (?, ?, ?)`,
+    ).bind(friendRequest.from_user_id, auth.user.id, now),
+  ]);
+  return jsonResponse({ ok: true, status: "accepted" });
+}
+
+async function handleRemoveFriend(
+  request: Request,
+  env: Env,
+  friendId: string,
+): Promise<Response> {
+  const auth = await requireAuth(request, env);
+  await env.DB.prepare(
+    `DELETE FROM friendships
+     WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)`,
+  )
+    .bind(auth.user.id, friendId, friendId, auth.user.id)
+    .run();
+  return jsonResponse({ ok: true });
+}
+
+async function handleWebGameStats(request: Request, env: Env): Promise<Response> {
+  const auth = await requireAuth(request, env);
+  const stats = await getWebGameStats(env, auth.user.id);
+  return jsonResponse({ stats });
 }
 
 async function handleLeaderboard(request: Request, env: Env): Promise<Response> {
@@ -904,8 +1120,14 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (segments[2] === "logout" && segments.length === 3 && method === "POST") {
       return handleLogout(request, env);
     }
+    if (segments[2] === "profile" && segments.length === 3 && method === "PATCH") {
+      return handleUpdateProfile(request, env);
+    }
     if (segments[2] === "me" && segments.length === 3 && method === "GET") {
       return handleMe(request, env);
+    }
+    if (segments[2] === "session" && segments.length === 3 && method === "GET") {
+      return handleSession(request, env);
     }
   }
 
@@ -923,6 +1145,27 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (segments[1] === "leaderboard" && segments.length === 2 && method === "GET") {
     return handleLeaderboard(request, env);
+  }
+
+  if (segments[1] === "users" && segments[2] === "search" && segments.length === 3 && method === "GET") {
+    return handleSearchUsers(request, env);
+  }
+
+  if (segments[1] === "friends") {
+    if (segments.length === 2 && method === "GET") return handleFriends(request, env);
+    if (segments[2] === "request" && segments.length === 3 && method === "POST") {
+      return handleFriendRequest(request, env);
+    }
+    if (segments[2] === "respond" && segments.length === 3 && method === "POST") {
+      return handleFriendRespond(request, env);
+    }
+    if (segments.length === 3 && method === "DELETE") {
+      return handleRemoveFriend(request, env, decodeURIComponent(segments[2]!));
+    }
+  }
+
+  if (segments[1] === "web-game" && segments[2] === "stats" && segments.length === 3 && method === "GET") {
+    return handleWebGameStats(request, env);
   }
 
   if (segments[1] === "tables") {

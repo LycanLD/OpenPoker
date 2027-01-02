@@ -112,5 +112,6 @@ export function evaluate(cards: Card[]): Score {
 export function handName(cards: Card[]): string {
   if (cards.length < 2) return "Waiting for cards";
   const score = evaluate(cards);
+  if (score[0] === 8 && score[1] === 14) return "Royal flush";
   return HAND_NAMES[score[0] ?? 0] ?? "High card";
 }

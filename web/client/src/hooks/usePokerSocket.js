@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const STORAGE_KEY = 'texas_holdem_session_v1';
+const STORAGE_KEY = 'texas_holdem_session_v2';
 const NAME_STORAGE_KEY = 'texas_holdem_player_name_v1';
 const REQUEST_TIMEOUT_MS = 10000;
 
-function loadSession() {
+function storageKey(userId) {
+  return `${STORAGE_KEY}:${userId || 'guest'}`;
+}
+
+function loadSession(userId) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey(userId));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (parsed && parsed.roomCode && parsed.playerId) {
@@ -18,12 +22,12 @@ function loadSession() {
   }
 }
 
-function saveSession(session) {
+function saveSession(userId, session) {
   try {
     if (!session) {
-      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(storageKey(userId));
     } else {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+      localStorage.setItem(storageKey(userId), JSON.stringify(session));
       if (session.playerName) {
         localStorage.setItem(NAME_STORAGE_KEY, session.playerName);
       }
@@ -41,13 +45,14 @@ export function loadSavedName() {
   }
 }
 
-export function usePokerSocket() {
+export function usePokerSocket(userId, isGuest = false, guestName = '', deferRoomState = false) {
   const wsRef = useRef(null);
-  const sessionRef = useRef(loadSession());
+  const sessionRef = useRef(loadSession(userId));
   const pendingRef = useRef(new Map());
   const requestCounterRef = useRef(0);
   const reconnectTimerRef = useRef(null);
   const reconnectAttemptRef = useRef(0);
+  const pendingRoomStateRef = useRef(null);
 
   const [connected, setConnected] = useState(false);
   const [reconnecting, setReconnecting] = useState(Boolean(sessionRef.current));
@@ -64,6 +69,12 @@ export function usePokerSocket() {
     setGameState(nextState);
     setActionPending(false);
   }, []);
+
+  const activateRoomState = useCallback(() => {
+    const state = pendingRoomStateRef.current;
+    pendingRoomStateRef.current = null;
+    if (state) syncState(state);
+  }, [syncState]);
 
   const rejectPending = useCallback((message) => {
     for (const [requestId, pending] of pendingRef.current.entries()) {
@@ -92,7 +103,7 @@ export function usePokerSocket() {
   }, []);
 
   const attemptReconnect = useCallback(async () => {
-    const saved = sessionRef.current || loadSession();
+    const saved = sessionRef.current || loadSession(userId);
     if (!saved || !saved.roomCode || !saved.playerId) {
       setReconnecting(false);
       return;
@@ -109,11 +120,11 @@ export function usePokerSocket() {
       syncState(res.state);
     } else {
       sessionRef.current = null;
-      saveSession(null);
+      saveSession(userId, null);
       setGameState(null);
       if (res?.error) setError(res.error);
     }
-  }, [request, syncState]);
+  }, [request, syncState, userId]);
 
   useEffect(() => {
     let disposed = false;
@@ -122,7 +133,12 @@ export function usePokerSocket() {
     const connect = () => {
       if (disposed) return;
       const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-      const ws = new WebSocket(`${protocol}://${window.location.host}/api/web-game/ws`);
+      const url = new URL(`${protocol}://${window.location.host}/api/web-game/ws`);
+      if (isGuest) {
+        url.searchParams.set('guestId', userId || '');
+        url.searchParams.set('guestName', guestName || '');
+      }
+      const ws = new WebSocket(url);
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -205,7 +221,7 @@ export function usePokerSocket() {
       wsRef.current = null;
       if (ws) ws.close();
     };
-  }, [attemptReconnect, rejectPending, syncState]);
+  }, [attemptReconnect, rejectPending, syncState, userId, isGuest, guestName]);
 
   const createRoom = useCallback(
     async (playerName) => {
@@ -218,14 +234,15 @@ export function usePokerSocket() {
           playerName: playerName.trim(),
         };
         sessionRef.current = session;
-        saveSession(session);
-        syncState(res.state);
+        saveSession(userId, session);
+        if (deferRoomState) pendingRoomStateRef.current = res.state;
+        else syncState(res.state);
       } else {
         setError(res?.error || 'Không thể tạo phòng.');
       }
       return res || { ok: false };
     },
-    [request, syncState]
+    [request, syncState, userId]
   );
 
   const joinRoom = useCallback(
@@ -246,14 +263,15 @@ export function usePokerSocket() {
           playerName: playerName.trim(),
         };
         sessionRef.current = session;
-        saveSession(session);
-        syncState(res.state);
+        saveSession(userId, session);
+        if (deferRoomState) pendingRoomStateRef.current = res.state;
+        else syncState(res.state);
       } else {
         setError(res?.error || 'Không thể tham gia phòng.');
       }
       return res || { ok: false };
     },
-    [request, syncState]
+    [request, syncState, userId]
   );
 
   const addBot = useCallback(async () => {
@@ -331,10 +349,10 @@ export function usePokerSocket() {
       });
     }
     sessionRef.current = null;
-    saveSession(null);
+    saveSession(userId, null);
     setGameState(null);
     setError('');
-  }, [request]);
+  }, [request, userId]);
 
   return {
     connected,
@@ -352,5 +370,6 @@ export function usePokerSocket() {
     rebuy,
     sendAction,
     leaveRoom,
+    activateRoomState,
   };
 }

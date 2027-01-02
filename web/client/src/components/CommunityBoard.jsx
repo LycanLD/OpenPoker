@@ -1,23 +1,26 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Coins, Trophy } from 'lucide-react';
 import PlayingCard from './PlayingCard';
+import { useSettings } from '../context/SettingsContext';
+import { formatNumber, translateHandDescription } from '../lib/format';
 
-const STAGE_LABELS = {
-  WAITING: 'Đang chờ bắt đầu',
-  PRE_FLOP: 'Pre-Flop',
-  FLOP: 'Flop',
-  TURN: 'Turn',
-  RIVER: 'River',
-  SHOWDOWN: 'Showdown',
+const STAGE_KEYS = {
+  WAITING: 'waiting',
+  PRE_FLOP: 'preflop',
+  FLOP: 'flop',
+  TURN: 'turn',
+  RIVER: 'river',
+  SHOWDOWN: 'showdown',
 };
 
 export default function CommunityBoard({ gameState, serverOffsetMs }) {
+  const { t, language } = useSettings();
   const [nextHandSec, setNextHandSec] = useState(null);
 
   useEffect(() => {
     if (!gameState.nextHandDeadline) {
       setNextHandSec(null);
-      return;
+      return undefined;
     }
     const tick = () => {
       const ms = Math.max(0, gameState.nextHandDeadline - (Date.now() + serverOffsetMs));
@@ -35,85 +38,93 @@ export default function CommunityBoard({ gameState, serverOffsetMs }) {
   const showdown = gameState.showdownResult;
 
   return (
-    <div className="flex flex-col items-center justify-center gap-2 sm:gap-3 px-2 z-10 w-full max-w-md">
-      {/* Stage + Total Pot */}
+    <div data-table-center className="z-10 flex w-full max-w-md flex-col items-center justify-center gap-2 px-2 sm:gap-3">
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <span className="px-2.5 py-0.5 rounded-full bg-slate-950/60 border border-emerald-400/25 text-emerald-200 text-[11px] font-semibold uppercase tracking-wider">
-          {STAGE_LABELS[gameState.stage] || gameState.stage}
+        <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-[#c6d6ea]">
+          {t(STAGE_KEYS[gameState.stage] || 'waiting')}
         </span>
-
         {gameState.pot > 0 && (
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/80 border border-amber-400/50 text-amber-300 text-xs sm:text-sm font-extrabold shadow-lg">
-            <Coins className="w-4 h-4 text-amber-400" />
-            <span>Pot: {gameState.pot.toLocaleString('en-US')}</span>
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#7fb3ff]/35 bg-black/35 px-3 py-1 text-xs font-semibold text-[#cfe4ff]">
+            <Coins className="size-3.5 text-[#9ecbff]" />
+            <span>
+              {t('pot')} {formatNumber(gameState.pot, language)}
+            </span>
           </div>
         )}
       </div>
 
-      {/* Side Pot Breakdown Pills */}
       {showSidePots && (
         <div className="flex flex-wrap items-center justify-center gap-1.5">
-          {contestedPots.map((p, idx) => (
+          {contestedPots.map((pot, idx) => (
             <span
-              key={`${p.name}-${idx}`}
-              className="px-2 py-0.5 rounded-md bg-slate-950/70 border border-amber-300/30 text-[10px] sm:text-[11px] text-amber-200 font-medium"
+              key={`${pot.name}-${idx}`}
+              className="rounded-md border border-white/10 bg-black/25 px-2 py-0.5 text-[10px] text-[#d6e2f2]"
             >
-              {p.name}: <strong>{p.amount.toLocaleString('en-US')}</strong>
+              {pot.name}: <strong>{formatNumber(pot.amount, language)}</strong>
             </span>
           ))}
         </div>
       )}
 
-      {/* 5 Community Card Slots */}
       {gameState.stage !== 'WAITING' ? (
         <div className="flex items-center justify-center gap-1.5 sm:gap-2">
           {[0, 1, 2, 3, 4].map((slotIdx) => {
             const card = community[slotIdx];
             if (card) {
-              return <PlayingCard key={`${card}-${slotIdx}`} card={card} size="md" />;
+              return (
+                <PlayingCard
+                  key={`${card}-${slotIdx}`}
+                  card={card}
+                  size="md"
+                  animateDeal
+                  dealDelay={slotIdx * 70}
+                />
+              );
             }
             return (
               <div
                 key={`empty-${slotIdx}`}
-                className="w-12 h-[68px] sm:w-14 sm:h-20 rounded-lg border border-dashed border-emerald-200/25 bg-emerald-950/35"
+                className="h-[68px] w-12 rounded-lg border border-dashed border-white/10 bg-black/10 sm:h-20 sm:w-14"
               />
             );
           })}
         </div>
       ) : (
-        <div className="text-center px-4 py-3 rounded-2xl bg-slate-950/45 border border-emerald-300/20 max-w-xs">
-          <p className="text-emerald-100 text-xs sm:text-sm font-semibold">
-            Mời bạn bè bằng mã phòng <span className="font-mono text-amber-300">{gameState.roomCode}</span>
+        <div className="max-w-xs rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-center">
+          <p className="text-xs font-medium text-[#dbe7f5]">
+            {t('inviteHint', { code: gameState.roomCode })}
           </p>
-          <p className="text-emerald-200/70 text-[11px] mt-1">
-            Cần tối thiểu 2 người (có thể bấm <strong>+ Thêm Bot</strong> để bắt đầu ngay)
-          </p>
+          <p className="mt-1 text-[11px] leading-relaxed text-[#8ea3bf]">{t('inviteHintBot')}</p>
         </div>
       )}
 
-      {/* Showdown Result Banner */}
       {gameState.stage === 'SHOWDOWN' && showdown && showdown.potResults?.length > 0 && (
-        <div className="w-full rounded-2xl bg-slate-950/90 border border-amber-400/50 px-3 py-2 shadow-2xl text-center space-y-1 animate-dealIn">
-          {showdown.potResults.map((pr, idx) => (
-            <div key={idx} className="text-xs sm:text-sm flex flex-wrap items-center justify-center gap-1">
-              <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              {showdown.potResults.length > 1 && (
-                <span className="text-slate-400 text-[11px]">[{pr.potName}]</span>
-              )}
-              {pr.winners.map((w, wIdx) => (
-                <span key={`${w.playerId}-${wIdx}`} className="text-white font-semibold">
-                  <span className="text-amber-300">{w.playerName}</span> +{w.amount.toLocaleString('en-US')}
-                  {w.handName ? (
-                    <span className="text-emerald-300 font-normal ml-1">({w.handName})</span>
-                  ) : null}
-                  {wIdx < pr.winners.length - 1 ? ', ' : ''}
-                </span>
-              ))}
-            </div>
-          ))}
+        <div className="animate-rise-in w-full rounded-xl border border-[#7fb3ff]/25 bg-black/40 px-3 py-2 text-center">
+          <div className="space-y-1">
+            {showdown.potResults.map((pr, idx) => (
+              <div key={idx} className="flex flex-wrap items-center justify-center gap-1 text-xs sm:text-sm">
+                <Trophy className="size-3.5 shrink-0 text-[#9ecbff]" />
+                {showdown.potResults.length > 1 && (
+                  <span className="text-[10px] text-[#8ea3bf]">[{pr.potName}]</span>
+                )}
+                {pr.winners.map((winner, winnerIdx) => (
+                  <span key={`${winner.playerId}-${winnerIdx}`} className="font-medium text-[#f0f5fc]">
+                    <span className="text-[#9ecbff]">{winner.playerName}</span>{' '}
+                    +{formatNumber(winner.amount, language)}
+                    {winner.handName ? (
+                      <span className="ml-1 font-normal text-[#93c5fd]">
+                        ({translateHandDescription(winner.handName, t)})
+                      </span>
+                    ) : null}
+                    {winnerIdx < pr.winners.length - 1 ? ', ' : ''}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
           {nextHandSec !== null && nextHandSec > 0 && (
-            <div className="text-[11px] text-slate-400">
-              Ván tiếp theo tự động bắt đầu sau <strong className="text-emerald-300">{nextHandSec}s</strong>
+            <div className="mt-1.5 text-[10px] text-[#8ea3bf]">
+              {t('nextHandIn', { seconds: nextHandSec })}
             </div>
           )}
         </div>

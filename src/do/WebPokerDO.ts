@@ -3,12 +3,19 @@ import { DurableObject } from "cloudflare:workers";
 import roomManagerModule from "../../web/server/roomManager.js";
 
 type RoomManager = {
-  createRoom(input: { playerName?: string; socketId: string }): any;
+  createRoom(input: {
+    playerName?: string;
+    socketId: string;
+    accountId?: string | null;
+    startingChips?: number;
+  }): any;
   joinRoom(input: {
     roomCode?: string;
     playerName?: string;
     playerId?: string;
     socketId: string;
+    accountId?: string | null;
+    startingChips?: number;
   }): any;
   addBot(roomCode: string, requesterId: string): any;
   removeBot(roomCode: string, requesterId: string, botId: string): any;
@@ -22,11 +29,17 @@ type RoomManager = {
   ): any;
   leaveRoom(roomCode: string, playerId: string): any;
   handleDisconnect(socketId: string): any;
+  getRoomCount(): number;
   serializeRoomForPlayer(room: any, playerId: string): any;
+  serializeRooms(): string;
+  restoreRooms(raw: string): void;
 };
 
 const { createRoomManager } = roomManagerModule as {
-  createRoomManager: (options: { onRoomUpdate: (room: any) => void }) => RoomManager;
+  createRoomManager: (options: {
+    onRoomUpdate: (room: any) => void;
+    onRoomsChanged?: () => void;
+  }) => RoomManager;
 };
 
 type ClientMessage = {
@@ -35,15 +48,65 @@ type ClientMessage = {
   requestId?: string;
 };
 
+type Identity = {
+  userId: string;
+  displayName: string;
+  guest: boolean;
+};
+
+const MAX_MESSAGE_BYTES = 8_192;
+const MAX_ROOMS = 100;
+const MAX_MESSAGES_PER_WINDOW = 80;
+const RATE_WINDOW_MS = 10_000;
+const GUEST_STARTING_CHIPS = 500;
+
 export class WebPokerDO extends DurableObject<Env> {
   private readonly sockets = new Map<string, WebSocket>();
+  private readonly identities = new Map<string, Identity>();
+  private readonly messageBuckets = new Map<string, { count: number; resetAt: number }>();
+  private readonly recordedHands = new Set<string>();
   private readonly roomManager: RoomManager;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.roomManager = createRoomManager({
       onRoomUpdate: (room: any) => this.onRoomUpdate(room),
+      onRoomsChanged: () => this.persistRooms(),
     });
+
+    ctx.blockConcurrencyWhile(async () => {
+      this.ctx.storage.sql.exec(`
+        CREATE TABLE IF NOT EXISTS web_game_state (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          state_json TEXT NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+      `);
+      const rows = this.ctx.storage.sql
+        .exec<{ state_json: string }>("SELECT state_json FROM web_game_state WHERE id = 1")
+        .toArray();
+      if (rows[0]?.state_json) {
+        try {
+          this.roomManager.restoreRooms(rows[0].state_json);
+        } catch (error) {
+          console.error("Web game state restore failed:", error);
+        }
+      }
+    });
+  }
+
+  private persistRooms(): void {
+    try {
+      const snapshot = this.roomManager.serializeRooms();
+      this.ctx.storage.sql.exec(
+        `INSERT INTO web_game_state (id, state_json, updated_at) VALUES (1, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET state_json = excluded.state_json, updated_at = excluded.updated_at`,
+        snapshot,
+        Date.now(),
+      );
+    } catch (error) {
+      console.error("Web game state persist failed:", error);
+    }
   }
 
   private send(ws: WebSocket, payload: unknown): void {
@@ -60,7 +123,46 @@ export class WebPokerDO extends DurableObject<Env> {
     if (ws) this.send(ws, { event: "response", requestId, data });
   }
 
+  private allowMessage(socketId: string): boolean {
+    const now = Date.now();
+    const bucket = this.messageBuckets.get(socketId);
+    if (!bucket || now >= bucket.resetAt) {
+      this.messageBuckets.set(socketId, { count: 1, resetAt: now + RATE_WINDOW_MS });
+      return true;
+    }
+    if (bucket.count >= MAX_MESSAGES_PER_WINDOW) return false;
+    bucket.count += 1;
+    return true;
+  }
+
+  private recordHandStats(room: any): void {
+    const game = room.game;
+    if (game.stage !== "SHOWDOWN" || !game.showdownResult) return;
+    const payouts = game.showdownResult.payouts || {};
+    for (const player of game.seats) {
+      if (!player || player.isBot || !player.accountId || player.accountId.startsWith("guest_")) continue;
+      const key = `${room.code}:${game.handNumber}:${player.accountId}`;
+      if (this.recordedHands.has(key)) continue;
+      this.recordedHands.add(key);
+      const payout = Number(payouts[player.id] || 0);
+      const net = payout - Number(player.totalContribution || 0);
+      const won = payout > 0 ? 1 : 0;
+      const id = `wg_${key}`;
+      this.ctx.waitUntil(
+        this.env.DB.prepare(
+          `INSERT OR IGNORE INTO web_game_hand_results
+            (id, user_id, room_code, hand_number, net, won, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+          .bind(id, player.accountId, room.code, game.handNumber, net, won, Date.now())
+          .run()
+          .catch((error: unknown) => console.error("Web game stats write failed:", error)),
+      );
+    }
+  }
+
   private onRoomUpdate(room: any): void {
+    this.recordHandStats(room);
     for (const player of room.game.seats) {
       if (!player || player.isBot || !player.socketId || !player.connected) continue;
       const ws = this.sockets.get(player.socketId);
@@ -72,6 +174,8 @@ export class WebPokerDO extends DurableObject<Env> {
 
   private handleClose(socketId: string): void {
     if (!this.sockets.delete(socketId)) return;
+    this.identities.delete(socketId);
+    this.messageBuckets.delete(socketId);
     try {
       this.roomManager.handleDisconnect(socketId);
     } catch (error) {
@@ -81,6 +185,11 @@ export class WebPokerDO extends DurableObject<Env> {
 
   private handleMessage(socketId: string, raw: string | ArrayBuffer): void {
     const text = typeof raw === "string" ? raw : new TextDecoder().decode(raw);
+    if (text.length > MAX_MESSAGE_BYTES) {
+      this.respond(socketId, undefined, { ok: false, error: "Tin nhắn quá lớn." });
+      return;
+    }
+
     let message: ClientMessage;
     try {
       message = JSON.parse(text) as ClientMessage;
@@ -88,14 +197,33 @@ export class WebPokerDO extends DurableObject<Env> {
       return;
     }
     const event = message.event;
-    const data = message.data ?? {};
     const requestId = message.requestId;
+    if (!this.allowMessage(socketId)) {
+      this.respond(socketId, requestId, { ok: false, error: "Thao tác quá nhanh, hãy thử lại sau." });
+      return;
+    }
+
+    const identity = this.identities.get(socketId);
+    if (!identity) {
+      this.respond(socketId, requestId, { ok: false, error: "Phiên đăng nhập không hợp lệ." });
+      return;
+    }
+    const data = message.data ?? {};
 
     try {
       if (event === "create_room") {
+        if (this.roomManager.getRoomCount() >= MAX_ROOMS) {
+          this.respond(socketId, requestId, {
+            ok: false,
+            error: "Máy chủ đang có quá nhiều phòng, hãy thử lại sau.",
+          });
+          return;
+        }
         const res = this.roomManager.createRoom({
-          playerName: data.playerName as string | undefined,
+          playerName: identity.displayName,
           socketId,
+          accountId: identity.userId,
+          startingChips: identity.guest ? GUEST_STARTING_CHIPS : undefined,
         });
         this.respond(
           socketId,
@@ -112,13 +240,34 @@ export class WebPokerDO extends DurableObject<Env> {
         return;
       }
 
-      if (event === "join_room") {
+      if (event === "join_room" || event === "reconnect_room") {
         const res = this.roomManager.joinRoom({
           roomCode: data.roomCode as string | undefined,
-          playerName: data.playerName as string | undefined,
+          playerName: identity.displayName,
           playerId: data.playerId as string | undefined,
           socketId,
+          accountId: identity.userId,
+          startingChips: identity.guest ? GUEST_STARTING_CHIPS : undefined,
         });
+        if (event === "reconnect_room") {
+          if (res.ok && res.reconnected) {
+            this.respond(socketId, requestId, {
+              ok: true,
+              roomCode: res.room.code,
+              playerId: res.player.id,
+              state: this.roomManager.serializeRoomForPlayer(res.room, res.player.id),
+            });
+          } else {
+            if (res.ok && res.room && res.player) {
+              this.roomManager.leaveRoom(res.room.code, res.player.id);
+            }
+            this.respond(socketId, requestId, {
+              ok: false,
+              error: res.error || "Phiên chơi cũ không còn tồn tại.",
+            });
+          }
+          return;
+        }
         this.respond(
           socketId,
           requestId,
@@ -132,32 +281,6 @@ export class WebPokerDO extends DurableObject<Env> {
               }
             : res,
         );
-        return;
-      }
-
-      if (event === "reconnect_room") {
-        const res = this.roomManager.joinRoom({
-          roomCode: data.roomCode as string | undefined,
-          playerName: data.playerName as string | undefined,
-          playerId: data.playerId as string | undefined,
-          socketId,
-        });
-        if (res.ok && res.reconnected) {
-          this.respond(socketId, requestId, {
-            ok: true,
-            roomCode: res.room.code,
-            playerId: res.player.id,
-            state: this.roomManager.serializeRoomForPlayer(res.room, res.player.id),
-          });
-        } else {
-          if (res.ok && res.room && res.player) {
-            this.roomManager.leaveRoom(res.room.code, res.player.id);
-          }
-          this.respond(socketId, requestId, {
-            ok: false,
-            error: res.error || "Phiên chơi cũ không còn tồn tại.",
-          });
-        }
         return;
       }
 
@@ -224,11 +347,18 @@ export class WebPokerDO extends DurableObject<Env> {
     if (!upgrade || upgrade.toLowerCase() !== "websocket") {
       return new Response("Expected a WebSocket upgrade request.", { status: 426 });
     }
+    const userId = request.headers.get("x-openpoker-user-id");
+    const displayName = request.headers.get("x-openpoker-display-name");
+    const guest = request.headers.get("x-openpoker-guest") === "1";
+    if (!userId || !displayName) {
+      return new Response("Missing user identity.", { status: 401 });
+    }
 
     const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     const socketId = `sock_${crypto.randomUUID()}`;
-    server.accept();
     this.sockets.set(socketId, server);
+    this.identities.set(socketId, { userId, displayName, guest });
+    server.accept();
 
     server.addEventListener("message", (event) => {
       this.handleMessage(socketId, event.data as string | ArrayBuffer);

@@ -1,14 +1,29 @@
-import React, { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Bot, Check, Copy, LogOut, Play, Wifi, WifiOff } from 'lucide-react';
+import { GlassButton } from '@/components/liquid-glass';
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogTitle,
+  GlassDialogTrigger,
+} from '@/components/liquid-glass/glass-dialog';
+import { useSettings } from '../context/SettingsContext';
+import { copyText } from '../lib/format';
 
 export default function TopBar({
   gameState,
   connected,
+  reconnecting,
   isHost,
   onAddBot,
   onStartGame,
   onLeaveRoom,
 }) {
+  const { t } = useSettings();
+  const leaveTriggerRef = useRef(null);
   const [copied, setCopied] = useState(false);
 
   const seatedCount = gameState.seats.filter(Boolean).length;
@@ -17,94 +32,115 @@ export default function TopBar({
   const showStartBtn = isHost && isWaitingOrShowdown && gameState.canStartGame;
 
   const handleCopyCode = async () => {
-    try {
-      await navigator.clipboard.writeText(gameState.roomCode);
+    if (await copyText(gameState.roomCode)) {
       setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
+      setTimeout(() => setCopied(false), 1600);
     }
   };
 
   return (
-    <header className="w-full bg-slate-950/90 backdrop-blur border-b border-slate-800/90 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 z-30 shrink-0">
-      {/* Left: Room Code + Blinds */}
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+    <header className="flex w-full shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#060b16]/85 px-2.5 py-2.5 backdrop-blur-xl sm:gap-3 sm:px-5">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <button
           type="button"
           onClick={handleCopyCode}
-          title="Nhấn để sao chép mã phòng"
-          className="group inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 px-2.5 sm:px-3 py-1.5 transition"
+          title={t('copyCode')}
+          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 transition hover:bg-white/[0.06] sm:gap-2 sm:px-3"
         >
-          <span className="text-[11px] text-slate-400 hidden sm:inline">Phòng</span>
-          <span className="font-mono font-bold tracking-widest text-amber-300 text-sm">
+          <span className="hidden text-[11px] text-[#8ea3bf] sm:inline">{t('room')}</span>
+          <span className="font-mono text-xs font-semibold tracking-[0.12em] text-[#9ecbff] sm:text-sm sm:tracking-[0.18em]">
             {gameState.roomCode}
           </span>
           {copied ? (
-            <Check className="w-3.5 h-3.5 text-emerald-400" />
+            <Check className="size-3.5 text-[#7dd3fc]" />
           ) : (
-            <Copy className="w-3.5 h-3.5 text-slate-400 group-hover:text-white" />
+            <Copy className="size-3.5 text-[#8ea3bf]" />
           )}
         </button>
 
-        <div className="hidden md:flex items-center gap-2 text-xs text-slate-400 bg-slate-900/70 border border-slate-800 rounded-lg px-2.5 py-1.5">
+        <div className="hidden items-center gap-2 text-xs text-[#8ea3bf] md:flex">
           <span>
-            Blinds{' '}
-            <strong className="text-slate-200">
+            {t('blinds')}{' '}
+            <strong className="font-medium text-[#dbe7f5]">
               {gameState.smallBlind}/{gameState.bigBlind}
             </strong>
           </span>
           {gameState.handNumber > 0 && (
             <>
-              <span className="text-slate-700">·</span>
-              <span>Ván #{gameState.handNumber}</span>
+              <span className="text-white/20">/</span>
+              <span>
+                {t('hand')} #{gameState.handNumber}
+              </span>
             </>
           )}
         </div>
 
         <span
-          className={`inline-flex items-center gap-1 text-xs ${
-            connected ? 'text-emerald-400' : 'text-rose-400'
+          className={`inline-flex items-center gap-1.5 text-xs ${
+            connected ? 'text-[#7dd3fc]' : 'text-[#fbbf24]'
           }`}
-          title={connected ? 'Đã kết nối' : 'Mất kết nối — đang kết nối lại'}
+          title={
+            connected
+              ? t('statusConnected')
+              : reconnecting
+                ? t('statusReconnecting')
+                : t('statusDisconnected')
+          }
         >
-          {connected ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5 animate-pulse" />}
+          {connected ? <Wifi className="size-3.5" /> : <WifiOff className="size-3.5 animate-soft-pulse" />}
         </span>
       </div>
 
-      {/* Right: Host actions + Leave */}
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         {canAddBot && (
-          <button
-            type="button"
+          <GlassButton
+            size="md"
+            icon={<Bot className="size-4" />}
+            iconPosition="start"
             onClick={onAddBot}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 font-semibold text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 transition active:scale-95"
           >
-            <Bot className="w-4 h-4" />
-            <span>+ Thêm Bot</span>
-          </button>
+            <span className="hidden sm:inline">{t('addBot')}</span>
+            <span className="sm:hidden">Bot</span>
+          </GlassButton>
         )}
 
         {showStartBtn && (
-          <button
-            type="button"
+          <GlassButton
+            size="md"
+            material="tinted"
+            className="bg-[#2563eb] text-white"
+            icon={<Play className="size-3.5" />}
+            iconPosition="start"
             onClick={onStartGame}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm px-3 sm:px-3.5 py-1.5 shadow shadow-emerald-950/50 transition active:scale-95"
           >
-            <Play className="w-3.5 h-3.5 fill-current" />
-            <span>{gameState.stage === 'WAITING' ? 'Bắt đầu' : 'Ván mới'}</span>
-          </button>
+            {t('startGame')}
+          </GlassButton>
         )}
 
-        <button
-          type="button"
-          onClick={onLeaveRoom}
-          className="inline-flex items-center gap-1 rounded-xl bg-slate-900 hover:bg-rose-950/60 border border-slate-700 hover:border-rose-500/40 text-slate-300 hover:text-rose-300 text-xs sm:text-sm px-2.5 py-1.5 transition"
-          title="Rời phòng"
-        >
-          <LogOut className="w-4 h-4" />
-          <span className="hidden sm:inline">Rời bàn</span>
-        </button>
+        <GlassDialog>
+          <GlassDialogTrigger asChild>
+            <GlassButton size="md" icon={<LogOut className="size-4" />} iconPosition="start" onClick={(event) => { leaveTriggerRef.current = event.currentTarget; }}>
+              {t('leaveRoom')}
+            </GlassButton>
+          </GlassDialogTrigger>
+          <GlassDialogContent>
+            <GlassDialogTitle>{t('leaveRoom')}?</GlassDialogTitle>
+            <GlassDialogDescription>
+              {t('handOver', { number: gameState.handNumber || 0 })}
+            </GlassDialogDescription>
+            <GlassDialogFooter>
+              <GlassDialogClose>{t('cancel')}</GlassDialogClose>
+              <GlassDialogClose
+                variant="solid"
+                action={() => {
+                  onLeaveRoom?.(leaveTriggerRef.current || document.activeElement);
+                }}
+              >
+                {t('leaveRoom')}
+              </GlassDialogClose>
+            </GlassDialogFooter>
+          </GlassDialogContent>
+        </GlassDialog>
       </div>
     </header>
   );

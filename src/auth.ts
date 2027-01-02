@@ -133,7 +133,7 @@ export async function authenticate(request: Request, env: Env): Promise<AuthCont
   const tokenHash = await hashToken(extracted.token);
   const now = Date.now();
   const row = await env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.password_hash, u.password_salt,
+    `SELECT u.id, u.username, u.display_name, u.avatar_url, u.password_hash, u.password_salt,
       u.password_iterations, u.role, u.created_at, u.updated_at
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > ?`,

@@ -27,7 +27,23 @@ function createDeck() {
   return deck;
 }
 
-function shuffleDeck(deck, rng = Math.random) {
+function secureRandomInt(max) {
+  if (!Number.isInteger(max) || max <= 0) {
+    throw new Error('secureRandomInt requires a positive integer.');
+  }
+  const limit = Math.floor(0x100000000 / max) * max;
+  const buffer = new Uint32Array(1);
+  do {
+    crypto.getRandomValues(buffer);
+  } while (buffer[0] >= limit);
+  return buffer[0] % max;
+}
+
+function secureRandom() {
+  return secureRandomInt(0x100000000) / 0x100000000;
+}
+
+function shuffleDeck(deck, rng = secureRandom) {
   const copy = [...deck];
   for (let i = copy.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rng() * (i + 1));
@@ -63,6 +79,8 @@ module.exports = {
   RANK_VALUES,
   createDeck,
   shuffleDeck,
+  secureRandom,
+  secureRandomInt,
   dealCards,
   parseCard,
 };

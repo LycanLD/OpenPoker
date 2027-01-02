@@ -1,19 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Bot, Coins, Crown, WifiOff, X } from 'lucide-react';
 import PlayingCard from './PlayingCard';
+import { useSettings } from '../context/SettingsContext';
+import {
+  formatNumber,
+  translateAction,
+  translateHandEvaluation,
+} from '../lib/format';
 
-function getActionBadgeStyle(actionText) {
-  if (!actionText) return '';
-  const lower = actionText.toLowerCase();
-  if (lower.includes('fold')) return 'bg-rose-500/20 text-rose-300 border-rose-500/40';
-  if (lower.includes('all-in')) return 'bg-fuchsia-500/25 text-fuchsia-200 border-fuchsia-400/50';
+function actionTone(actionText) {
+  const lower = String(actionText || '').toLowerCase();
+  if (lower.includes('fold') || lower.includes('bỏ')) return 'border-rose-400/25 bg-rose-500/10 text-rose-200';
+  if (lower.includes('all-in')) return 'border-[#7fb3ff]/30 bg-[#7fb3ff]/10 text-[#cfe4ff]';
   if (lower.includes('raise') || lower.includes('bet')) {
-    return 'bg-amber-500/20 text-amber-200 border-amber-400/40';
+    return 'border-amber-400/25 bg-amber-500/10 text-amber-100';
   }
   if (lower.includes('check') || lower.includes('call')) {
-    return 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40';
+    return 'border-sky-400/25 bg-sky-500/10 text-sky-100';
   }
-  return 'bg-slate-800/90 text-slate-300 border-slate-600/60';
+  return 'border-white/10 bg-white/[0.04] text-[#c3d3e8]';
 }
 
 export default function PlayerSeat({
@@ -31,19 +36,18 @@ export default function PlayerSeat({
   serverOffsetMs = 0,
   compact = false,
 }) {
+  const { t, language } = useSettings();
   const [remainingMs, setRemainingMs] = useState(0);
 
   useEffect(() => {
     if (!isCurrentTurn || !turnDeadline) {
       setRemainingMs(0);
-      return;
+      return undefined;
     }
-
     const update = () => {
       const nowServer = Date.now() + serverOffsetMs;
       setRemainingMs(Math.max(0, turnDeadline - nowServer));
     };
-
     update();
     const id = setInterval(update, 100);
     return () => clearInterval(id);
@@ -53,10 +57,10 @@ export default function PlayerSeat({
     return (
       <div
         className={`${
-          compact ? 'w-24 py-2 px-2' : 'w-32 sm:w-36 py-3 px-3'
-        } rounded-2xl border border-dashed border-emerald-300/20 bg-slate-950/35 text-center text-[11px] text-emerald-100/40 select-none`}
+          compact ? 'w-24 px-2 py-2' : 'w-32 px-3 py-3 sm:w-36'
+        } rounded-xl border border-dashed border-white/10 bg-black/15 text-center text-[11px] text-[#7c92af]`}
       >
-        Ghế trống
+        {t('seatEmpty')}
       </div>
     );
   }
@@ -67,164 +71,148 @@ export default function PlayerSeat({
       ? Math.max(0, Math.min(100, (remainingMs / turnDurationMs) * 100))
       : 0;
 
-  let timerBarColor = 'bg-emerald-400';
-  let timerTextColor = 'text-emerald-300';
-  let timerUrgentClass = '';
-  if (remainingMs <= 5000) {
-    timerBarColor = 'bg-red-500';
-    timerTextColor = 'text-red-400';
-    timerUrgentClass = 'animate-timerUrgent';
-  } else if (remainingMs <= 10000) {
-    timerBarColor = 'bg-amber-400';
-    timerTextColor = 'text-amber-300';
-  }
+  const urgent = remainingMs <= 5000;
+  const warning = remainingMs <= 10000;
+  const timerTone = urgent ? 'bg-rose-400' : warning ? 'bg-amber-300' : 'bg-sky-400';
+  const timerText = urgent ? 'text-rose-300' : warning ? 'text-amber-200' : 'text-sky-200';
 
-  const showHoleCards = player.hasCards || (player.holeCards && player.holeCards.length > 0);
+  const hasVisibleCards = player.holeCards && player.holeCards.length === 2;
+  const showHoleCards = player.hasCards || hasVisibleCards;
   const cardSize = isSelf ? 'md' : compact ? 'xs' : 'sm';
+  const reveal = Boolean(player.handEvaluation) && hasVisibleCards;
 
   return (
-    <div className={`relative flex flex-col items-center select-none ${player.folded ? 'opacity-60' : ''}`}>
-      {/* Current round bet chip pill */}
+    <div className={`relative flex select-none flex-col items-center ${player.folded ? 'opacity-55' : ''}`}>
       {player.currentBet > 0 && (
-        <div className="mb-1 inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-400/60 text-amber-200 px-2 py-0.5 text-[11px] font-bold shadow">
-          <Coins className="w-3 h-3 text-amber-300" />
-          <span>{player.currentBet}</span>
+        <div className="mb-1 inline-flex items-center gap-1 rounded-full border border-[#7fb3ff]/30 bg-black/35 px-2 py-0.5 text-[11px] font-semibold text-[#cfe4ff]">
+          <Coins className="size-3 text-[#9ecbff]" />
+          <span>{formatNumber(player.currentBet, language)}</span>
         </div>
       )}
 
-      {/* Hole Cards */}
       {showHoleCards && (
-        <div className={`flex items-center justify-center ${isSelf ? 'gap-1.5 -mb-2.5 z-10' : 'gap-1 -mb-2 z-10'}`}>
-          {player.holeCards && player.holeCards.length === 2 ? (
-            <>
-              <PlayingCard card={player.holeCards[0]} size={cardSize} highlight={isWinner} />
-              <PlayingCard card={player.holeCards[1]} size={cardSize} highlight={isWinner} />
-            </>
-          ) : (
-            <>
-              <PlayingCard faceDown size={cardSize} />
-              <PlayingCard faceDown size={cardSize} />
-            </>
-          )}
+        <div
+          className={`z-10 flex items-center justify-center ${
+            isSelf ? '-mb-2.5 gap-1.5' : '-mb-2 gap-1'
+          }`}
+        >
+          {[0, 1].map((slot) => (
+            <PlayingCard
+              key={slot}
+              card={hasVisibleCards ? player.holeCards[slot] : null}
+              faceDown={!hasVisibleCards}
+              size={cardSize}
+              highlight={isWinner}
+              animateDeal
+              dealDelay={(isSelf ? 40 : 100) + slot * 70}
+              reveal={reveal}
+            />
+          ))}
         </div>
       )}
 
-      {/* Seat Info Card */}
       <div
         className={`relative z-20 ${
           isSelf ? 'w-44 sm:w-52' : compact ? 'w-28 sm:w-36' : 'w-36 sm:w-44'
-        } rounded-2xl px-2.5 sm:px-3 pt-2.5 pb-2 bg-slate-900/95 backdrop-blur border-2 transition-all shadow-xl ${
+        } rounded-xl border bg-[#071120]/90 px-2.5 pb-2 pt-2.5 shadow-[0_10px_30px_rgba(0,0,0,.35)] backdrop-blur transition ${
           isWinner
-            ? 'border-amber-400 ring-2 ring-amber-400/50 shadow-amber-500/20'
+            ? 'border-[#60a5fa]/70 ring-1 ring-[#60a5fa]/35'
             : isCurrentTurn
-            ? 'border-emerald-400 ring-2 ring-emerald-400/40'
-            : isSelf
-            ? 'border-sky-500/60'
-            : 'border-slate-700/90'
+              ? 'border-[#60a5fa]/65 ring-1 ring-[#60a5fa]/25'
+              : isSelf
+                ? 'border-[#7fb5d8]/35'
+                : 'border-white/10'
         }`}
       >
-        {/* Remove Bot Button (Host Only) */}
         {canRemoveBot && player.isBot && (
           <button
             type="button"
             onClick={() => onRemoveBot(player.id)}
-            title={`Xóa ${player.name}`}
-            className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-rose-600 hover:bg-rose-500 text-white border border-rose-300/60 flex items-center justify-center shadow-md z-20 transition active:scale-90"
+            title={`${t('removeBot')}: ${player.name}`}
+            aria-label={`${t('removeBot')}: ${player.name}`}
+            className="absolute -right-2 -top-2 z-20 flex size-6 items-center justify-center rounded-full border border-rose-300/35 bg-rose-700 text-white transition hover:bg-rose-600 active:scale-95"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="size-3" />
           </button>
         )}
 
-        {/* Dealer / Blind Badges */}
-        <div className="absolute -top-2.5 -left-1.5 flex items-center gap-1 z-30">
+        <div className="absolute -left-1.5 -top-2.5 z-30 flex items-center gap-1">
           {isDealer && (
             <span
-              title="Dealer"
-              className="w-5 h-5 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 font-black text-[10px] flex items-center justify-center shadow border border-amber-100"
+              title={t('dealer')}
+              className="flex size-5 items-center justify-center rounded-full border border-[#dbeafe]/50 bg-[#60a5fa] text-[10px] font-bold text-[#0b1b33]"
             >
               D
             </span>
           )}
           {isSmallBlind && (
-            <span className="px-1.5 py-0.5 rounded-full bg-sky-500 text-slate-950 font-bold text-[9px] leading-none shadow">
-              SB
+            <span className="rounded-full border border-white/10 bg-[#233b52] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-[#cfe4f5]">
+              {t('smallBlind')}
             </span>
           )}
           {isBigBlind && (
-            <span className="px-1.5 py-0.5 rounded-full bg-orange-500 text-slate-950 font-bold text-[9px] leading-none shadow">
-              BB
+            <span className="rounded-full border border-white/10 bg-[#1e3a66] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-[#dbeafe]">
+              {t('bigBlind')}
             </span>
           )}
         </div>
 
-        {/* Name + Badges Row */}
-        <div className="flex items-center justify-between gap-1 mt-0.5">
-          <div className="flex items-center gap-1 min-w-0">
-            {player.isHost && <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" title="Chủ phòng" />}
-            <span className="text-xs sm:text-sm font-bold text-white truncate">
+        <div className="mt-0.5 flex items-center justify-between gap-1">
+          <div className="flex min-w-0 items-center gap-1">
+            {player.isHost && <Crown className="size-3.5 shrink-0 text-[#9ecbff]" />}
+            <span className="truncate text-xs font-semibold text-[#f1f5fc] sm:text-sm">
               {player.name}
-              {isSelf && <span className="text-sky-400 font-normal ml-1">(Bạn)</span>}
+              {isSelf && <span className="ml-1 font-normal text-[#8fc4e6]">({t('you')})</span>}
             </span>
           </div>
 
           {player.isBot && (
-            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-[10px] font-bold shrink-0">
-              <Bot className="w-2.5 h-2.5" />
-              AI
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-medium text-[#b6c8df]">
+              <Bot className="size-2.5" />
+              {t('bot')}
             </span>
           )}
 
           {!player.isBot && !player.connected && (
-            <span
-              title="Mất kết nối"
-              className="inline-flex items-center text-rose-400 shrink-0"
-            >
-              <WifiOff className="w-3.5 h-3.5" />
+            <span title={t('offline')} className="inline-flex shrink-0 text-rose-300">
+              <WifiOff className="size-3.5" />
             </span>
           )}
         </div>
 
-        {/* Chips + Timer Seconds Row */}
-        <div className="flex items-center justify-between mt-1">
-          <div className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300">
-            <Coins className="w-3.5 h-3.5 text-amber-400" />
-            <span>{player.chips.toLocaleString('en-US')}</span>
+        <div className="mt-1 flex items-center justify-between">
+          <div className="inline-flex items-center gap-1 text-xs font-semibold text-[#cfe4ff]">
+            <Coins className="size-3.5 text-[#9ecbff]" />
+            <span>{formatNumber(player.chips, language)}</span>
           </div>
-
           {isCurrentTurn && turnDeadline && (
-            <span className={`text-[11px] font-mono font-bold ${timerTextColor} ${timerUrgentClass}`}>
-              {remainingSec}s
-            </span>
+            <span className={`font-mono text-[11px] font-bold ${timerText}`}>{remainingSec}s</span>
           )}
           {isCurrentTurn && player.isBot && (
-            <span className="text-[10px] text-cyan-300 animate-pulse">Đang suy nghĩ...</span>
+            <span className="animate-soft-pulse text-[10px] text-[#b6c8df]">{t('thinking')}</span>
           )}
         </div>
 
-        {/* Last Action / Showdown Hand Rank */}
         {(player.handEvaluation || player.lastAction) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1">
             {player.handEvaluation ? (
-              <span className="w-full text-center text-[10px] sm:text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-amber-400/20 border border-amber-400/40 text-amber-200 truncate">
-                {player.handEvaluation.descr}
+              <span className="w-full truncate rounded border border-[#7fb3ff]/30 bg-[#7fb3ff]/10 px-1.5 py-0.5 text-center text-[10px] font-medium text-[#cfe4ff] sm:text-[11px]">
+                {translateHandEvaluation(player.handEvaluation, t)}
               </span>
             ) : (
               <span
-                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md border ${getActionBadgeStyle(
-                  player.lastAction
-                )}`}
+                className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${actionTone(player.lastAction)}`}
               >
-                {player.lastAction}
+                {translateAction(player.lastAction, t, language)}
               </span>
             )}
           </div>
         )}
 
-        {/* 30-second Turn Progress Bar */}
         {isCurrentTurn && turnDeadline && (
-          <div className="mt-2 w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+          <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/10">
             <div
-              className={`h-full rounded-full transition-[width] duration-100 ease-linear ${timerBarColor} ${timerUrgentClass}`}
+              className={`h-full rounded-full transition-[width] duration-100 ease-linear ${timerTone}`}
               style={{ width: `${progressPct}%` }}
             />
           </div>

@@ -78,18 +78,29 @@ describe("hand evaluator", () => {
   });
 
   it("finds the best five-card hand from seven cards", () => {
-    const royal = evaluate(
-      cards([
-        [14, "H"],
-        [13, "H"],
-        [12, "H"],
-        [11, "H"],
-        [10, "H"],
-        [2, "C"],
-        [3, "D"],
-      ]),
-    );
+    const royalCards = cards([
+      [14, "H"],
+      [13, "H"],
+      [12, "H"],
+      [11, "H"],
+      [10, "H"],
+      [2, "C"],
+      [3, "D"],
+    ]);
+    const royal = evaluate(royalCards);
     expect(royal[0]).toBe(8);
     expect(royal[1]).toBe(14);
+    expect(handName(royalCards)).toBe("Royal flush");
+  });
+
+  it("keeps a low straight flush distinct from a royal flush", () => {
+    const straightFlush = cards([
+      [9, "S"],
+      [8, "S"],
+      [7, "S"],
+      [6, "S"],
+      [5, "S"],
+    ]);
+    expect(handName(straightFlush)).toBe("Straight flush");
   });
 });

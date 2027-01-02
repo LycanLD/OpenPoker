@@ -42,6 +42,7 @@ function generateRoomCode(existingRooms) {
 
 function createRoomManager({
   onRoomUpdate = () => {},
+  onRoomsChanged = () => {},
   turnDurationMs = DEFAULT_TURN_DURATION_MS,
   runoutDelayMs = DEFAULT_RUNOUT_DELAY_MS,
   nextHandDelayMs = DEFAULT_NEXT_HAND_DELAY_MS,
@@ -84,6 +85,7 @@ function createRoomManager({
     if (!room) return;
     clearAllTimers(room);
     rooms.delete(roomCode);
+    onRoomsChanged();
   }
 
   function scheduleCleanupIfEmpty(room) {
@@ -139,6 +141,7 @@ function createRoomManager({
    */
   function serializeRoomForPlayer(room, recipientPlayerId) {
     const game = room.game;
+    const recipient = findPlayerInRoom(room, recipientPlayerId);
     const revealShowdown =
       game.stage === STAGES.SHOWDOWN &&
       Boolean(game.showdownResult && game.showdownResult.isShowdownRevealed);
@@ -183,7 +186,7 @@ function createRoomManager({
       handNumber: game.handNumber,
       smallBlind: game.smallBlind,
       bigBlind: game.bigBlind,
-      startingChips: game.startingChips,
+      startingChips: recipient?.startingChips || game.startingChips,
       communityCards: [...game.communityCards],
       dealerSeatIndex: game.dealerSeatIndex,
       smallBlindSeatIndex: game.smallBlindSeatIndex,
@@ -218,6 +221,7 @@ function createRoomManager({
 
   function broadcast(room) {
     if (!rooms.has(room.code)) return;
+    onRoomsChanged();
     onRoomUpdate(room);
   }
 
@@ -322,7 +326,7 @@ function createRoomManager({
     }
   }
 
-  function createRoom({ playerName, socketId }) {
+  function createRoom({ playerName, socketId, accountId = null, startingChips = STARTING_CHIPS }) {
     const cleanName = String(playerName || '').trim().slice(0, 20);
     if (!cleanName) {
       return { ok: false, error: 'Vui lòng nhập tên hiển thị.' };
@@ -336,9 +340,11 @@ function createRoomManager({
       id: playerId,
       name: cleanName,
       socketId,
+      accountId,
       isBot: false,
       seatIndex: 0,
-      chips: STARTING_CHIPS,
+      chips: startingChips,
+      startingChips,
     });
     game.seats[0] = hostPlayer;
 
@@ -365,7 +371,7 @@ function createRoomManager({
     return { ok: true, room, player: hostPlayer };
   }
 
-  function joinRoom({ roomCode, playerName, socketId, playerId: existingPlayerId }) {
+  function joinRoom({ roomCode, playerName, socketId, playerId: existingPlayerId, accountId = null, startingChips = STARTING_CHIPS }) {
     const code = String(roomCode || '').trim().toUpperCase();
     const room = rooms.get(code);
     if (!room) {
@@ -376,7 +382,11 @@ function createRoomManager({
     if (existingPlayerId) {
       const existing = findPlayerInRoom(room, existingPlayerId);
       if (existing && !existing.isBot) {
+        if (accountId && existing.accountId && existing.accountId !== accountId) {
+          return { ok: false, error: 'Phiên chơi này thuộc tài khoản khác.' };
+        }
         existing.socketId = socketId;
+        existing.accountId = accountId || existing.accountId || null;
         existing.connected = true;
         if (playerName && String(playerName).trim()) {
           existing.name = String(playerName).trim().slice(0, 20);
@@ -401,9 +411,11 @@ function createRoomManager({
       id: generateId('p'),
       name: cleanName,
       socketId,
+      accountId,
       isBot: false,
       seatIndex: emptySeat,
-      chips: STARTING_CHIPS,
+      chips: startingChips,
+      startingChips,
     });
     // If a hand is already in progress, sit out until next hand
     if (room.game.stage !== STAGES.WAITING && room.game.stage !== STAGES.SHOWDOWN) {
@@ -584,8 +596,9 @@ function createRoomManager({
       return { ok: false, error: 'Bạn vẫn còn chip.' };
     }
 
-    player.chips = room.game.startingChips;
-    player.lastAction = `Nạp +${room.game.startingChips}`;
+    const rebuyAmount = player.startingChips || room.game.startingChips;
+    player.chips = rebuyAmount;
+    player.lastAction = `Nạp +${rebuyAmount}`;
     broadcast(room);
     return { ok: true, room };
   }
@@ -654,6 +667,62 @@ function createRoomManager({
     return { room, player };
   }
 
+  function serializeRooms() {
+    return JSON.stringify(
+      [...rooms.values()].map((room) => ({
+        code: room.code,
+        hostId: room.hostId,
+        game: room.game,
+        botCounter: room.botCounter,
+        turnDeadline: room.turnDeadline,
+        turnDurationMs: room.turnDurationMs,
+        nextHandDeadline: room.nextHandDeadline,
+        createdAt: room.createdAt,
+      }))
+    );
+  }
+
+  function restoreRooms(raw) {
+    if (!raw) return;
+    let list;
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (!Array.isArray(list)) return;
+
+    for (const item of list) {
+      if (!item || typeof item.code !== 'string' || !item.game) continue;
+      const room = {
+        code: item.code,
+        hostId: item.hostId || null,
+        game: item.game,
+        botCounter: item.botCounter || 0,
+        turnDeadline: item.turnDeadline || null,
+        turnDurationMs: item.turnDurationMs || turnDurationMs,
+        nextHandDeadline: item.nextHandDeadline || null,
+        createdAt: item.createdAt || Date.now(),
+        timers: {
+          turnTimer: null,
+          botTimer: null,
+          runoutTimer: null,
+          nextHandTimer: null,
+          cleanupTimer: null,
+        },
+      };
+      for (const p of room.game.seats || []) {
+        if (!p || p.isBot) continue;
+        p.socketId = null;
+        p.connected = false;
+      }
+      rooms.set(room.code, room);
+      if (room.game.stage !== STAGES.WAITING) {
+        scheduleNextStep(room);
+      }
+    }
+  }
+
   function getRoom(roomCode) {
     return rooms.get(String(roomCode || '').toUpperCase()) || null;
   }
@@ -677,6 +746,8 @@ function createRoomManager({
     getRoom,
     getRoomCount,
     serializeRoomForPlayer,
+    serializeRooms,
+    restoreRooms,
     clearGameTimers,
     clearAllTimers,
   };

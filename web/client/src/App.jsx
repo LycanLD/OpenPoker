@@ -1,51 +1,27 @@
-import React from 'react';
-import { usePokerSocket } from './hooks/usePokerSocket';
-import Lobby from './components/Lobby';
-import PokerTable from './components/PokerTable';
+import AuthPage from './components/AuthPage';
+import AuthenticatedApp from './components/AuthenticatedApp';
+import { useAuth } from './context/AuthContext';
+import { useSettings } from './context/SettingsContext';
 
 export default function App() {
-  const {
-    connected,
-    reconnecting,
-    gameState,
-    serverOffsetMs,
-    error,
-    actionPending,
-    createRoom,
-    joinRoom,
-    addBot,
-    removeBot,
-    startGame,
-    rebuy,
-    sendAction,
-    leaveRoom,
-  } = usePokerSocket();
+  const { user, loading, login, register, completeAuthentication, prepareGuest, completeGuestLogin } = useAuth();
+  const { t } = useSettings();
 
-  if (!gameState) {
+  if (loading) {
     return (
-      <Lobby
-        connected={connected}
-        reconnecting={reconnecting}
-        error={error}
-        onCreateRoom={createRoom}
-        onJoinRoom={joinRoom}
-      />
+      <main className="flex min-h-dvh items-center justify-center bg-[#060b16]">
+        <p className="text-sm text-[#8ea3bf]">{t('loading')}</p>
+      </main>
     );
   }
 
-  return (
-    <PokerTable
-      gameState={gameState}
-      connected={connected}
-      serverOffsetMs={serverOffsetMs}
-      error={error}
-      actionPending={actionPending}
-      onAddBot={addBot}
-      onRemoveBot={removeBot}
-      onStartGame={startGame}
-      onRebuy={rebuy}
-      onAction={sendAction}
-      onLeaveRoom={leaveRoom}
+  return user ? <AuthenticatedApp /> : (
+    <AuthPage
+      login={login}
+      register={register}
+      completeAuthentication={completeAuthentication}
+      prepareGuest={prepareGuest}
+      completeGuestLogin={completeGuestLogin}
     />
   );
 }

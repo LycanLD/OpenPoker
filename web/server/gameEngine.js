@@ -1,4 +1,4 @@
-const { createDeck, shuffleDeck, dealCards } = require('./deck');
+const { createDeck, shuffleDeck, secureRandom, dealCards } = require('./deck');
 const { calculatePots, resolveShowdown } = require('./potManager');
 
 const MAX_SEATS = 6;
@@ -39,14 +39,16 @@ function createGameState(options = {}) {
   };
 }
 
-function createPlayer({ id, name, socketId = null, isBot = false, seatIndex, chips = STARTING_CHIPS }) {
+function createPlayer({ id, name, socketId = null, accountId = null, isBot = false, seatIndex, chips = STARTING_CHIPS, startingChips = chips }) {
   return {
     id,
     name,
     socketId,
+    accountId,
     isBot,
     seatIndex,
     chips,
+    startingChips,
     connected: isBot ? true : Boolean(socketId),
     holeCards: [],
     currentBet: 0,
@@ -108,7 +110,7 @@ function updateLivePots(state) {
   state.pot = participants.reduce((sum, p) => sum + p.totalContribution, 0);
 }
 
-function startNewHand(state, rng = Math.random) {
+function startNewHand(state, rng = secureRandom) {
   const eligible = state.seats.filter((p) => p && p.chips > 0);
   if (eligible.length < 2) {
     return { ok: false, error: 'Cần ít nhất 2 người chơi có chip để bắt đầu ván mới.' };
