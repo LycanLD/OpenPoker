@@ -130,19 +130,13 @@ export default function AuthPage({ login, register, completeAuthentication, prep
             </div>
 
             <div
-              className={`grid transition-[grid-template-rows,opacity,margin] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                isRegister
-                  ? 'mb-4 grid-rows-[1fr] opacity-100'
-                  : 'pointer-events-none mb-0 grid-rows-[0fr] opacity-0'
+              className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] ${
+                isRegister ? 'grid-rows-[1fr] opacity-100' : 'pointer-events-none grid-rows-[0fr] opacity-0'
               }`}
               aria-hidden={!isRegister}
             >
-              <div
-                className={`overflow-hidden transition-[opacity,transform] duration-300 ease-out ${
-                  isRegister ? 'translate-y-0 opacity-100 delay-75' : 'translate-y-2 opacity-0'
-                }`}
-              >
-                <div className="flex flex-col gap-4">
+              <div className="overflow-hidden">
+                <div className="flex flex-col gap-4 pb-4">
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="auth-display-name" className="px-1 text-xs font-medium text-[#aebbd0]">
                       {t('displayName')} <span className="text-[#6f819a]">({t('optional')})</span>
