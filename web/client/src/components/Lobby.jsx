@@ -5,6 +5,7 @@ import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { GUEST_STARTING_CHIPS, useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { copyText, formatNumber, translateServerError } from '../lib/format';
+import GameModeSelector, { GAME_MODES } from './GameModeSelector';
 
 function StatCard({ label, value, tone = 'neutral' }) {
   const toneClass =
@@ -26,11 +27,29 @@ export default function Lobby({ connected, reconnecting, error, onCreateRoom, on
   const { t, language } = useSettings();
   const [roomCode, setRoomCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [gameMode, setGameMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem('openpoker_game_mode');
+      return GAME_MODES.some((mode) => mode.id === saved) ? saved : 'holdem';
+    } catch {
+      return 'holdem';
+    }
+  });
+  const selectedMode = GAME_MODES.find((mode) => mode.id === gameMode) || GAME_MODES[0];
+
+  const chooseMode = (mode) => {
+    setGameMode(mode);
+    try {
+      localStorage.setItem('openpoker_game_mode', mode);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const handleCreate = async (event) => {
     if (busy || !user) return;
     setBusy(true);
-    await onCreateRoom(user.displayName, event.currentTarget);
+    await onCreateRoom(user.displayName, event.currentTarget, gameMode);
     setBusy(false);
   };
 
@@ -90,11 +109,21 @@ export default function Lobby({ connected, reconnecting, error, onCreateRoom, on
         <StatCard label={t('bestHand')} value={formatNumber(stats?.bestHandNet ?? 0, language)} />
       </section>
 
+      <GameModeSelector value={gameMode} onChange={chooseMode} />
+
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="panel flex flex-col justify-between gap-6 rounded-2xl p-5 sm:p-6">
           <div>
-            <div className="mb-4 flex size-10 items-center justify-center rounded-xl border border-[#7fb3ff]/25 bg-[#0c1b33] text-[#9ecbff]">
-              <Plus className="size-5" />
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div className="flex size-10 items-center justify-center rounded-xl border border-[#7fb3ff]/25 bg-[#0c1b33] text-[#9ecbff]">
+                <Plus className="size-5" />
+              </div>
+              <span
+                className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold"
+                style={{ color: selectedMode.accent }}
+              >
+                {t(selectedMode.nameKey)}
+              </span>
             </div>
             <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#f0f5fc]">{t('createRoomTitle')}</h2>
             <p className="mt-1 max-w-sm text-sm leading-relaxed text-[#8ea3bf]">{t('createRoomSubtitle')}</p>

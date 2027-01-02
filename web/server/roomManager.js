@@ -2,6 +2,8 @@ const crypto = require('crypto');
 const {
   MAX_SEATS,
   STARTING_CHIPS,
+  SMALL_BLIND,
+  BIG_BLIND,
   STAGES,
   createGameState,
   createPlayer,
@@ -16,6 +18,22 @@ const {
   finishHand,
 } = require('./gameEngine');
 const { decideBotAction, getBotDelayMs } = require('./botAI');
+const xidach = require('./games/xidach');
+const bacao = require('./games/bacao');
+const tienlen = require('./games/tienlen');
+
+const GAME_ENGINES = { xidach, bacao, tienlen };
+const GAME_TYPES = ['holdem', 'xidach', 'bacao', 'tienlen'];
+
+function normalizeGameType(value) {
+  const type = String(value || 'holdem').toLowerCase();
+  return GAME_TYPES.includes(type) ? type : null;
+}
+
+function gameEngineFor(room) {
+  if (!room || !room.gameType || room.gameType === 'holdem') return null;
+  return GAME_ENGINES[room.gameType] || null;
+}
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const DEFAULT_TURN_DURATION_MS = 30000;
@@ -140,6 +158,8 @@ function createRoomManager({
    * Hole cards of other players are NEVER sent during active play or uncontested fold-wins.
    */
   function serializeRoomForPlayer(room, recipientPlayerId) {
+    const engine = gameEngineFor(room);
+    if (engine) return engine.serializeRoomForPlayer(room, recipientPlayerId);
     const game = room.game;
     const recipient = findPlayerInRoom(room, recipientPlayerId);
     const revealShowdown =
@@ -236,6 +256,15 @@ function createRoomManager({
       return;
     }
 
+    const engine = gameEngineFor(room);
+    if (engine) {
+      const decision = engine.decideBotAction(game, botId);
+      if (decision) {
+        handlePlayerAction(room.code, botId, decision.action, 0, { cards: decision.cards || [] });
+      }
+      return;
+    }
+
     const validActions = getValidActions(game, botId);
     if (!validActions) return;
 
@@ -263,6 +292,15 @@ function createRoomManager({
       return;
     }
 
+    const engine = gameEngineFor(room);
+    if (engine) {
+      const decision = engine.getTimeoutAction(game, playerId);
+      if (decision) {
+        handlePlayerAction(room.code, playerId, decision.action, 0, { isTimeout: true, cards: decision.cards || [] });
+      }
+      return;
+    }
+
     const valid = getValidActions(game, playerId);
     if (!valid) return;
 
@@ -275,6 +313,36 @@ function createRoomManager({
     clearGameTimers(room);
 
     const game = room.game;
+    const engine = gameEngineFor(room);
+    if (engine) {
+      if (game.stage === STAGES.WAITING) return;
+      if (game.stage === STAGES.SHOWDOWN) {
+        const humanCount = getSeatedPlayers(game).filter((p) => !p.isBot && p.connected).length;
+        const readyCount = getSeatedPlayers(game).filter((p) => p.chips > 0 || p.isBot).length;
+        if (humanCount > 0 && readyCount >= 2 && nextHandDelayMs > 0) {
+          room.nextHandDeadline = Date.now() + nextHandDelayMs;
+          room.timers.nextHandTimer = setTimeout(() => {
+            if (!rooms.has(room.code)) return;
+            startHand(room.code, room.hostId, { auto: true });
+          }, nextHandDelayMs);
+        }
+        return;
+      }
+      if (game.currentTurnSeatIndex === null) return;
+      const currentPlayer = game.seats[game.currentTurnSeatIndex];
+      if (!currentPlayer) return;
+      if (currentPlayer.isBot) {
+        room.timers.botTimer = setTimeout(() => {
+          executeBotTurn(room, currentPlayer.id);
+        }, 900);
+      } else {
+        room.turnDeadline = Date.now() + room.turnDurationMs;
+        room.timers.turnTimer = setTimeout(() => {
+          handleTurnTimeout(room, currentPlayer.id);
+        }, room.turnDurationMs);
+      }
+      return;
+    }
 
     if (game.stage === STAGES.WAITING) {
       return;
@@ -326,7 +394,7 @@ function createRoomManager({
     }
   }
 
-  function createRoom({ playerName, socketId, accountId = null, startingChips = STARTING_CHIPS }) {
+  function createRoom({ playerName, socketId, accountId = null, startingChips = STARTING_CHIPS, gameType = 'holdem' }) {
     const cleanName = String(playerName || '').trim().slice(0, 20);
     if (!cleanName) {
       return { ok: false, error: 'Vui lòng nhập tên hiển thị.' };
@@ -334,7 +402,14 @@ function createRoomManager({
 
     const code = generateRoomCode(rooms);
     const playerId = generateId('p');
-    const game = createGameState();
+    const resolvedGameType = normalizeGameType(gameType);
+    if (!resolvedGameType) {
+      return { ok: false, error: 'Chế độ chơi không hợp lệ.' };
+    }
+    const engine = resolvedGameType === 'holdem' ? null : GAME_ENGINES[resolvedGameType];
+    const game = engine
+      ? engine.createGameState({ startingChips, smallBlind: SMALL_BLIND, bigBlind: BIG_BLIND })
+      : createGameState({ startingChips });
 
     const hostPlayer = createPlayer({
       id: playerId,
@@ -350,6 +425,7 @@ function createRoomManager({
 
     const room = {
       code,
+      gameType: resolvedGameType,
       hostId: playerId,
       game,
       botCounter: 0,
@@ -404,7 +480,7 @@ function createRoomManager({
 
     const emptySeat = findEmptySeat(room.game);
     if (emptySeat === -1) {
-      return { ok: false, error: 'Bàn chơi đã đủ 6 người.' };
+      return { ok: false, error: `Bàn chơi đã đủ ${room.game.maxSeats || 6} người.` };
     }
 
     const newPlayer = createPlayer({
@@ -442,7 +518,7 @@ function createRoomManager({
 
     const emptySeat = findEmptySeat(room.game);
     if (emptySeat === -1) {
-      return { ok: false, error: 'Bàn đã đủ 6 người chơi.' };
+      return { ok: false, error: `Bàn đã đủ ${room.game.maxSeats || 6} người chơi.` };
     }
 
     room.botCounter += 1;
@@ -452,7 +528,8 @@ function createRoomManager({
       socketId: null,
       isBot: true,
       seatIndex: emptySeat,
-      chips: STARTING_CHIPS,
+      chips: room.game.startingChips || STARTING_CHIPS,
+      startingChips: room.game.startingChips || STARTING_CHIPS,
     });
 
     if (room.game.stage !== STAGES.WAITING && room.game.stage !== STAGES.SHOWDOWN) {
@@ -468,6 +545,14 @@ function createRoomManager({
 
   function vacatePlayerMidHand(room, player) {
     const game = room.game;
+    const engine = gameEngineFor(room);
+    if (engine) {
+      clearGameTimers(room);
+      engine.removePlayer(game, player);
+      game.seats[player.seatIndex] = null;
+      scheduleNextStep(room);
+      return;
+    }
     const isActiveHand = game.stage !== STAGES.WAITING && game.stage !== STAGES.SHOWDOWN;
 
     if (!isActiveHand) {
@@ -571,7 +656,8 @@ function createRoomManager({
     }
 
     clearGameTimers(room);
-    const result = startNewHand(room.game);
+    const engine = gameEngineFor(room);
+    const result = engine ? engine.startNewHand(room.game) : startNewHand(room.game);
     if (!result.ok) {
       broadcast(room);
       return result;
@@ -603,9 +689,24 @@ function createRoomManager({
     return { ok: true, room };
   }
 
-  function handlePlayerAction(roomCode, playerId, action, amount = 0, { isTimeout = false } = {}) {
+  function handlePlayerAction(roomCode, playerId, action, amount = 0, { isTimeout = false, cards = [] } = {}) {
     const room = rooms.get(roomCode);
     if (!room) return { ok: false, error: 'Phòng không tồn tại.' };
+
+    const engine = gameEngineFor(room);
+    if (engine) {
+      const validBefore = engine.getValidActions(room.game, playerId);
+      if (!validBefore) return { ok: false, error: 'Không phải lượt hành động của bạn.' };
+      clearGameTimers(room);
+      const result = engine.applyAction(room.game, playerId, action, amount, { cards });
+      if (!result.ok) {
+        scheduleNextStep(room);
+        return result;
+      }
+      scheduleNextStep(room);
+      broadcast(room);
+      return { ok: true, room, result };
+    }
 
     // Always clear active turn/bot timers immediately before applying action
     const validBefore = getValidActions(room.game, playerId);
@@ -671,6 +772,7 @@ function createRoomManager({
     return JSON.stringify(
       [...rooms.values()].map((room) => ({
         code: room.code,
+        gameType: room.gameType || 'holdem',
         hostId: room.hostId,
         game: room.game,
         botCounter: room.botCounter,
@@ -696,6 +798,7 @@ function createRoomManager({
       if (!item || typeof item.code !== 'string' || !item.game) continue;
       const room = {
         code: item.code,
+        gameType: normalizeGameType(item.gameType) || 'holdem',
         hostId: item.hostId || null,
         game: item.game,
         botCounter: item.botCounter || 0,

@@ -6,6 +6,9 @@ import AppShell from './AppShell';
 import FriendsPage from './FriendsPage';
 import Lobby from './Lobby';
 import PokerTable from './PokerTable';
+import XidachTable from './XidachTable';
+import BacaoTable from './BacaoTable';
+import TienLenTable from './TienLenTable';
 import SettingsPage from './SettingsPage';
 import { runSweep } from '../lib/sweepNavigation';
 
@@ -80,22 +83,29 @@ export default function AuthenticatedApp() {
   };
 
   if (gameState) {
-    return (
-      <PokerTable
-        gameState={gameState}
-        connected={connected}
-        reconnecting={reconnecting}
-        serverOffsetMs={serverOffsetMs}
-        error={error}
-        actionPending={actionPending}
-        onAddBot={addBot}
-        onRemoveBot={removeBot}
-        onStartGame={startGame}
-        onRebuy={rebuy}
-        onAction={sendAction}
-        onLeaveRoom={handleLeaveRoom}
-      />
-    );
+    const tableProps = {
+      gameState,
+      connected,
+      reconnecting,
+      error,
+      actionPending,
+      onAddBot: addBot,
+      onRemoveBot: removeBot,
+      onStartGame: startGame,
+      onRebuy: rebuy,
+      onAction: sendAction,
+      onLeaveRoom: handleLeaveRoom,
+    };
+    if (gameState.gameType === 'xidach') {
+      return <XidachTable {...tableProps} serverOffsetMs={serverOffsetMs} />;
+    }
+    if (gameState.gameType === 'bacao') {
+      return <BacaoTable {...tableProps} serverOffsetMs={serverOffsetMs} />;
+    }
+    if (gameState.gameType === 'tienlen') {
+      return <TienLenTable {...tableProps} serverOffsetMs={serverOffsetMs} />;
+    }
+    return <PokerTable {...tableProps} serverOffsetMs={serverOffsetMs} />;
   }
 
   return (
@@ -106,8 +116,8 @@ export default function AuthenticatedApp() {
             connected={connected}
             reconnecting={reconnecting}
             error={error}
-            onCreateRoom={(name, control) => {
-              const work = createRoom(name);
+            onCreateRoom={(name, control, gameType) => {
+              const work = createRoom(name, gameType);
               void work.then((result) => {
                 if (result.ok && !runSweep(control, work, activateRoomState)) activateRoomState();
               });

@@ -8,6 +8,7 @@ type RoomManager = {
     socketId: string;
     accountId?: string | null;
     startingChips?: number;
+    gameType?: string;
   }): any;
   joinRoom(input: {
     roomCode?: string;
@@ -26,6 +27,7 @@ type RoomManager = {
     playerId: string,
     action: string,
     amount?: number,
+    options?: { cards?: string[] },
   ): any;
   leaveRoom(roomCode: string, playerId: string): any;
   handleDisconnect(socketId: string): any;
@@ -145,8 +147,8 @@ export class WebPokerDO extends DurableObject<Env> {
       if (this.recordedHands.has(key)) continue;
       this.recordedHands.add(key);
       const payout = Number(payouts[player.id] || 0);
-      const net = payout - Number(player.totalContribution || 0);
-      const won = payout > 0 ? 1 : 0;
+      const net = game.showdownResult.net?.[player.id] ?? payout - Number(player.totalContribution || 0);
+      const won = net > 0 ? 1 : 0;
       const id = `wg_${key}`;
       this.ctx.waitUntil(
         this.env.DB.prepare(
@@ -224,6 +226,7 @@ export class WebPokerDO extends DurableObject<Env> {
           socketId,
           accountId: identity.userId,
           startingChips: identity.guest ? GUEST_STARTING_CHIPS : undefined,
+          gameType: typeof data.gameType === "string" ? data.gameType : "holdem",
         });
         this.respond(
           socketId,
@@ -316,11 +319,13 @@ export class WebPokerDO extends DurableObject<Env> {
       }
 
       if (event === "player_action") {
+        const cards = Array.isArray(data.cards) ? (data.cards as unknown[]).filter((c): c is string => typeof c === "string") : [];
         const res = this.roomManager.handlePlayerAction(
           data.roomCode as string,
           data.playerId as string,
           data.action as string,
           typeof data.amount === "number" ? data.amount : 0,
+          { cards },
         );
         this.respond(socketId, requestId, { ok: res.ok, error: res.error });
         return;

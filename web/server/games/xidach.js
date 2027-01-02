@@ -1,0 +1,453 @@
+const { createDeck, shuffleDeck, dealCards, parseCard, secureRandom } = require('../deck');
+const { createPlayer } = require('../gameEngine');
+
+const MAX_SEATS = 6;
+const STARTING_CHIPS = 1000;
+const BET_AMOUNT = 50;
+const STAGES = { WAITING: 'WAITING', PLAYING: 'PLAYING', SHOWDOWN: 'SHOWDOWN' };
+
+function createGameState(options = {}) {
+  return {
+    gameType: 'xidach',
+    maxSeats: MAX_SEATS,
+    seats: Array(MAX_SEATS).fill(null),
+    stage: STAGES.WAITING,
+    handNumber: 0,
+    smallBlind: options.smallBlind || 10,
+    bigBlind: options.bigBlind || 20,
+    startingChips: options.startingChips || STARTING_CHIPS,
+    betAmount: options.betAmount || BET_AMOUNT,
+    dealerSeatIndex: null,
+    currentTurnSeatIndex: null,
+    deck: [],
+    pot: 0,
+    showdownResult: null,
+  };
+}
+
+function getSeatedPlayers(game) {
+  return game.seats.filter(Boolean);
+}
+
+function findNextSeat(seats, fromIndex, predicate) {
+  for (let step = 1; step <= seats.length; step += 1) {
+    const idx = (fromIndex + step) % seats.length;
+    const player = seats[idx];
+    if (player && predicate(player, idx)) return idx;
+  }
+  return null;
+}
+
+function cardPoints(card) {
+  const { rank } = parseCard(card);
+  if (rank === 'A') return 1;
+  if (rank === 'T' || rank === 'J' || rank === 'Q' || rank === 'K') return 10;
+  return Number(rank);
+}
+
+function evaluateHand(cards = []) {
+  let total = 0;
+  let aces = 0;
+  for (const card of cards) {
+    const pts = cardPoints(card);
+    total += pts;
+    if (card[0] === 'A') aces += 1;
+  }
+  while (aces > 0 && total + 10 <= 21) {
+    total += 10;
+    aces -= 1;
+  }
+  const ranks = cards.map((card) => card[0]);
+  let kind = 'normal';
+  let rankStrength = 1;
+  let label = `${total}`;
+  let bust = false;
+  if (total > 21) {
+    kind = 'bust';
+    rankStrength = 0;
+    label = 'Quắc';
+    bust = true;
+  } else if (cards.length === 2 && ranks.every((rank) => rank === 'A')) {
+    kind = 'xibang';
+    rankStrength = 4;
+    label = 'Xì bàn';
+    total = 21;
+  } else if (
+    cards.length === 2 &&
+    ranks.includes('A') &&
+    ranks.some((rank) => ['T', 'J', 'Q', 'K'].includes(rank))
+  ) {
+    kind = 'xidach';
+    rankStrength = 3;
+    label = 'Xì dách';
+    total = 21;
+  } else if (cards.length === 5) {
+    kind = 'ngulinh';
+    rankStrength = 2;
+    label = 'Ngũ linh';
+  }
+  return { total, kind, rankStrength, label, bust };
+}
+
+function compareHands(a, b) {
+  if (a.rankStrength !== b.rankStrength) return a.rankStrength > b.rankStrength ? 1 : -1;
+  if (a.kind === 'normal' || a.kind === 'ngulinh') {
+    if (a.total !== b.total) return a.total > b.total ? 1 : -1;
+  }
+  return 0;
+}
+
+function currentDealer(game) {
+  return game.dealerSeatIndex !== null ? game.seats[game.dealerSeatIndex] : null;
+}
+
+function finishHand(game) {
+  const dealer = currentDealer(game);
+  const dealerHand = dealer ? evaluateHand(dealer.holeCards) : { rankStrength: 0, total: 0, kind: 'bust', label: 'Quắc' };
+  const payouts = {};
+  const net = {};
+  const winners = [];
+  const results = [];
+  let dealerNet = 0;
+
+  if (dealer) {
+    results.push({
+      playerId: dealer.id,
+      name: dealer.name,
+      seatIndex: dealer.seatIndex,
+      isDealer: true,
+      cards: [...dealer.holeCards],
+      total: dealerHand.total,
+      label: dealerHand.label,
+      kind: dealerHand.kind,
+    });
+  }
+
+  for (const player of getSeatedPlayers(game)) {
+    if (!player || player.seatIndex === game.dealerSeatIndex || !player.inHand) continue;
+    const stake = Number(player.totalContribution || 0);
+    const hand = evaluateHand(player.holeCards);
+    const cmp = compareHands(hand, dealerHand);
+    let outcome = 'lose';
+    if (hand.kind === 'bust' && dealerHand.kind === 'bust') {
+      outcome = 'lose';
+    } else if (cmp > 0) {
+      outcome = 'win';
+    } else if (cmp === 0) {
+      outcome = 'push';
+    }
+
+    let payout = 0;
+    let playerNet = 0;
+    if (outcome === 'win') {
+      const mult = hand.kind === 'xibang' ? 3 : hand.kind === 'xidach' || hand.kind === 'ngulinh' ? 2 : 1;
+      const profit = Math.min(stake * mult, Math.max(0, dealer ? dealer.chips : 0));
+      if (dealer) dealer.chips -= profit;
+      player.chips += stake + profit;
+      payout = stake + profit;
+      playerNet = profit;
+      dealerNet -= profit;
+      winners.push(player.id);
+      player.lastAction = `Thắng +${profit}`;
+    } else if (outcome === 'push') {
+      player.chips += stake;
+      payout = stake;
+      playerNet = 0;
+      player.lastAction = 'Hoà';
+    } else {
+      if (dealer) dealer.chips += stake;
+      dealerNet += stake;
+      payout = 0;
+      playerNet = -stake;
+      player.lastAction = 'Thua';
+    }
+    if (stake > 0) game.pot = Math.max(0, game.pot - stake);
+    payouts[player.id] = payout;
+    net[player.id] = playerNet;
+    results.push({
+      playerId: player.id,
+      name: player.name,
+      seatIndex: player.seatIndex,
+      isDealer: false,
+      cards: [...player.holeCards],
+      total: hand.total,
+      label: hand.label,
+      kind: hand.kind,
+      outcome,
+      bet: stake,
+      net: playerNet,
+    });
+  }
+
+  if (dealer) {
+    payouts[dealer.id] = Math.max(0, dealerNet);
+    net[dealer.id] = dealerNet;
+    results[0].outcome = dealerNet >= 0 ? 'win' : 'lose';
+    results[0].net = dealerNet;
+  }
+  game.pot = 0;
+  game.currentTurnSeatIndex = null;
+  game.stage = STAGES.SHOWDOWN;
+  game.showdownResult = {
+    isShowdownRevealed: true,
+    payouts,
+    net,
+    winners,
+    results,
+  };
+  return game.showdownResult;
+}
+
+function dealerPlayAndSettle(game) {
+  const dealer = currentDealer(game);
+  if (!dealer) return finishHand(game);
+  while (evaluateHand(dealer.holeCards).total < 16 && dealer.holeCards.length < 5) {
+    if (game.deck.length === 0) break;
+    dealer.holeCards.push(dealCards(game.deck, 1)[0]);
+  }
+  const hand = evaluateHand(dealer.holeCards);
+  dealer.lastAction = hand.bust ? 'Quắc' : hand.label;
+  return finishHand(game);
+}
+
+function advanceTurn(game) {
+  const nextSeat = findNextSeat(
+    game.seats,
+    game.currentTurnSeatIndex === null ? game.dealerSeatIndex : game.currentTurnSeatIndex,
+    (p, idx) => idx !== game.dealerSeatIndex && p.inHand && p.xdStatus === 'playing' && !p.folded
+  );
+  if (nextSeat === null) {
+    dealerPlayAndSettle(game);
+    return;
+  }
+  game.currentTurnSeatIndex = nextSeat;
+}
+
+function startNewHand(game, rng = secureRandom) {
+  const eligible = getSeatedPlayers(game).filter((p) => p.chips > 0);
+  if (eligible.length < 2) {
+    return { ok: false, error: 'Cần ít nhất 2 người chơi có chip để bắt đầu ván mới.' };
+  }
+
+  game.handNumber += 1;
+  game.deck = shuffleDeck(createDeck(), rng);
+  game.pot = 0;
+  game.showdownResult = null;
+  game.stage = STAGES.PLAYING;
+  game.currentTurnSeatIndex = null;
+
+  for (const p of game.seats) {
+    if (!p) continue;
+    p.holeCards = [];
+    p.currentBet = 0;
+    p.totalContribution = 0;
+    p.folded = false;
+    p.allIn = false;
+    p.lastAction = null;
+    p.inHand = p.chips > 0;
+    p.xdStatus = p.inHand ? 'playing' : 'out';
+  }
+
+  if (game.dealerSeatIndex === null) {
+    game.dealerSeatIndex = eligible[0].seatIndex;
+  } else {
+    const nextDealer = findNextSeat(game.seats, game.dealerSeatIndex, (p) => p.chips > 0);
+    if (nextDealer !== null) game.dealerSeatIndex = nextDealer;
+  }
+
+  for (const p of game.seats) {
+    if (!p || !p.inHand) continue;
+    p.holeCards = dealCards(game.deck, 2);
+  }
+
+  for (const p of game.seats) {
+    if (!p || !p.inHand) continue;
+    if (p.seatIndex === game.dealerSeatIndex) {
+      p.lastAction = 'Nhà cái';
+      continue;
+    }
+    const bet = Math.min(p.chips, game.betAmount);
+    p.chips -= bet;
+    p.currentBet = bet;
+    p.totalContribution = bet;
+    game.pot += bet;
+    p.lastAction = `Cược ${bet}`;
+    const hand = evaluateHand(p.holeCards);
+    if (hand.kind === 'xibang' || hand.kind === 'xidach') {
+      p.xdStatus = 'done';
+      p.lastAction = hand.label;
+    }
+  }
+
+  const dealer = currentDealer(game);
+  const dealerHand = dealer ? evaluateHand(dealer.holeCards) : null;
+  if (dealerHand && (dealerHand.kind === 'xibang' || dealerHand.kind === 'xidach')) {
+    finishHand(game);
+    return { ok: true };
+  }
+
+  advanceTurn(game);
+  return { ok: true };
+}
+
+function getValidActions(game, playerId) {
+  if (game.stage !== STAGES.PLAYING || game.currentTurnSeatIndex === null) return null;
+  const player = game.seats[game.currentTurnSeatIndex];
+  if (!player || player.id !== playerId || !player.inHand || player.folded) return null;
+  const hand = evaluateHand(player.holeCards);
+  return {
+    type: 'xidach',
+    canHit: player.holeCards.length < 5,
+    canStand: hand.total >= 16 && hand.total <= 21,
+    total: hand.total,
+    cardCount: player.holeCards.length,
+    bet: player.totalContribution,
+  };
+}
+
+function applyAction(game, playerId, action) {
+  const valid = getValidActions(game, playerId);
+  if (!valid) return { ok: false, error: 'Không phải lượt hành động của bạn.' };
+  const player = game.seats[game.currentTurnSeatIndex];
+  const normalized = String(action || '').toLowerCase();
+
+  if (normalized === 'hit' || normalized === 'draw' || normalized === 'rut') {
+    if (!valid.canHit) return { ok: false, error: 'Bạn đã có tối đa 5 lá bài.' };
+    if (game.deck.length === 0) return { ok: false, error: 'Bộ bài đã hết.' };
+    player.holeCards.push(dealCards(game.deck, 1)[0]);
+    const hand = evaluateHand(player.holeCards);
+    if (hand.bust) {
+      player.xdStatus = 'done';
+      player.lastAction = 'Quắc';
+      advanceTurn(game);
+    } else if (player.holeCards.length >= 5) {
+      player.xdStatus = 'done';
+      player.lastAction = hand.label;
+      advanceTurn(game);
+    } else {
+      player.lastAction = `Rút (${hand.label})`;
+    }
+    return { ok: true };
+  }
+
+  if (normalized === 'stand' || normalized === 'dan' || normalized === 'dung') {
+    const hand = evaluateHand(player.holeCards);
+    if (hand.total < 16) return { ok: false, error: 'Bạn cần ít nhất 16 điểm mới được dằn.' };
+    if (hand.total > 21) return { ok: false, error: 'Bài đã quắc.' };
+    player.xdStatus = 'done';
+    player.lastAction = `Dằn ${hand.total}`;
+    advanceTurn(game);
+    return { ok: true };
+  }
+
+  return { ok: false, error: `Hành động không hợp lệ: ${action}` };
+}
+
+function decideBotAction(game, botId) {
+  const valid = getValidActions(game, botId);
+  if (!valid) return null;
+  if (valid.total < 16 && valid.canHit) return { action: 'hit' };
+  if (valid.canStand) return { action: 'stand' };
+  return valid.canHit ? { action: 'hit' } : { action: 'stand' };
+}
+
+function getTimeoutAction(game, playerId) {
+  return decideBotAction(game, playerId) || { action: 'stand' };
+}
+
+function removePlayer(game, player) {
+  if (!player) return;
+  if (game.stage !== STAGES.PLAYING) {
+    player.inHand = false;
+    return;
+  }
+  const wasTurn = game.currentTurnSeatIndex === player.seatIndex;
+  player.inHand = false;
+  player.folded = true;
+  player.xdStatus = 'out';
+  if (wasTurn) {
+    advanceTurn(game);
+  } else if (!game.seats.some((p, idx) => p && idx !== game.dealerSeatIndex && p.inHand && p.xdStatus === 'playing')) {
+    dealerPlayAndSettle(game);
+  }
+}
+
+function serializeRoomForPlayer(room, recipientPlayerId) {
+  const game = room.game;
+  const revealAll = game.stage === STAGES.SHOWDOWN;
+  const resultsById = new Map((game.showdownResult?.results || []).map((item) => [item.playerId, item]));
+  const seats = game.seats.map((p) => {
+    if (!p) return null;
+    const isSelf = p.id === recipientPlayerId;
+    const showCards = isSelf || revealAll;
+    const hand = showCards ? evaluateHand(p.holeCards) : null;
+    const result = resultsById.get(p.id);
+    return {
+      id: p.id,
+      name: p.name,
+      isBot: p.isBot,
+      seatIndex: p.seatIndex,
+      chips: p.chips,
+      connected: p.connected,
+      currentBet: p.currentBet,
+      totalContribution: p.totalContribution,
+      folded: Boolean(p.folded),
+      allIn: false,
+      inHand: Boolean(p.inHand),
+      lastAction: p.lastAction,
+      hasCards: p.holeCards.length > 0,
+      cardCount: p.holeCards.length,
+      holeCards: showCards ? [...p.holeCards] : null,
+      handValue: hand ? hand.total : null,
+      handLabel: hand ? hand.label : null,
+      handKind: hand ? hand.kind : null,
+      isHost: p.id === room.hostId,
+      isDealer: p.seatIndex === game.dealerSeatIndex,
+      isWinner: Boolean(result && result.outcome === 'win' && !result.isDealer),
+      result: result || null,
+    };
+  });
+  const activeTurnPlayer = game.currentTurnSeatIndex !== null ? game.seats[game.currentTurnSeatIndex] : null;
+  return {
+    roomCode: room.code,
+    gameType: 'xidach',
+    hostId: room.hostId,
+    myPlayerId: recipientPlayerId,
+    stage: game.stage,
+    handNumber: game.handNumber,
+    smallBlind: game.smallBlind,
+    bigBlind: game.bigBlind,
+    startingChips: game.startingChips,
+    betAmount: game.betAmount,
+    pot: game.pot,
+    dealerSeatIndex: game.dealerSeatIndex,
+    currentTurnSeatIndex: game.currentTurnSeatIndex,
+    currentTurnPlayerId: activeTurnPlayer ? activeTurnPlayer.id : null,
+    seats,
+    validActions: getValidActions(game, recipientPlayerId),
+    showdownResult: game.showdownResult,
+    turnDeadline: room.turnDeadline,
+    turnDurationMs: room.turnDurationMs,
+    nextHandDeadline: room.nextHandDeadline,
+    serverTime: Date.now(),
+    canStartGame: getSeatedPlayers(game).filter((p) => p.chips > 0 || p.isBot).length >= 2,
+    maxSeats: MAX_SEATS,
+  };
+}
+
+module.exports = {
+  MAX_SEATS,
+  STARTING_CHIPS,
+  STAGES,
+  createGameState,
+  createPlayer,
+  getSeatedPlayers,
+  startNewHand,
+  getValidActions,
+  applyAction,
+  decideBotAction,
+  getTimeoutAction,
+  removePlayer,
+  serializeRoomForPlayer,
+  evaluateHand,
+};

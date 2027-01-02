@@ -230,10 +230,10 @@ export function usePokerSocket(userId, isGuest = false, guestName = '', deferRoo
   }, [attemptReconnect, rejectPending, syncState, userId, isGuest, guestName]);
 
   const createRoom = useCallback(
-    async (playerName) => {
+    async (playerName, gameType = 'holdem') => {
       setError('');
       if (deferRoomState) stateGatedRef.current = true;
-      const res = await request('create_room', { playerName });
+      const res = await request('create_room', { playerName, gameType });
       if (res && res.ok) {
         const session = {
           roomCode: res.roomCode,
@@ -333,7 +333,7 @@ export function usePokerSocket(userId, isGuest = false, guestName = '', deferRoo
   }, [request]);
 
   const sendAction = useCallback(
-    async (action, amount = 0) => {
+    async (action, amount = 0, cards = []) => {
       const session = sessionRef.current;
       if (!session) return;
       setError('');
@@ -343,6 +343,7 @@ export function usePokerSocket(userId, isGuest = false, guestName = '', deferRoo
         playerId: session.playerId,
         action,
         amount,
+        cards,
       });
       setActionPending(false);
       if (res && !res.ok && res.error) setError(res.error);

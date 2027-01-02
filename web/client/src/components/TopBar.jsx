@@ -27,8 +27,11 @@ export default function TopBar({
   const leaveConfirmRef = useRef(null);
   const [copied, setCopied] = useState(false);
 
+  const gameType = gameState.gameType || 'holdem';
+  const isHoldem = gameType === 'holdem';
+  const gameTitleKey = { holdem: 'gameHoldem', xidach: 'gameXidach', bacao: 'gameBacao', tienlen: 'gameTienLen' }[gameType] || 'gameHoldem';
   const seatedCount = gameState.seats.filter(Boolean).length;
-  const canAddBot = isHost && seatedCount < 6;
+  const canAddBot = isHost && seatedCount < (gameState.maxSeats || 6);
   const isWaitingOrShowdown = gameState.stage === 'WAITING' || gameState.stage === 'SHOWDOWN';
   const showStartBtn = isHost && isWaitingOrShowdown && gameState.canStartGame;
 
@@ -60,12 +63,16 @@ export default function TopBar({
         </button>
 
         <div className="hidden items-center gap-2 text-xs text-[#8ea3bf] md:flex">
-          <span>
-            {t('blinds')}{' '}
-            <strong className="font-medium text-[#dbe7f5]">
-              {gameState.smallBlind}/{gameState.bigBlind}
-            </strong>
-          </span>
+          {isHoldem ? (
+            <span>
+              {t('blinds')}{' '}
+              <strong className="font-medium text-[#dbe7f5]">
+                {gameState.smallBlind}/{gameState.bigBlind}
+              </strong>
+            </span>
+          ) : (
+            <span className="font-medium text-[#dbe7f5]">{t(gameTitleKey)}</span>
+          )}
           {gameState.handNumber > 0 && (
             <>
               <span className="text-white/20">/</span>
