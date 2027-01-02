@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Check, ImagePlus, LogOut, Volume2, Palette, Languages, Accessibility } from 'lucide-react';
-import { GlassButton, GlassTabs } from '@/components/liquid-glass';
+import { GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { Switch } from '@/components/liquid-glass/controls/Switch';
 import { useAuth } from '../context/AuthContext';
@@ -109,7 +109,7 @@ export default function SettingsPage({ onLogout }) {
         <p className="mt-1 text-sm text-[#94a8c4]">{t('settingsSubtitle')}</p>
       </header>
 
-      <section className="panel rounded-2xl px-5 py-2">
+      <GlassCard surface="frosted" className="rounded-2xl px-5 py-2">
         <SettingRow icon={<Languages className="size-4" />} title={t('language')}>
           <GlassTabs
             aria-label={t('language')}
@@ -123,9 +123,9 @@ export default function SettingsPage({ onLogout }) {
             ]}
           />
         </SettingRow>
-      </section>
+      </GlassCard>
 
-      <section className="panel rounded-2xl px-5 py-2">
+      <GlassCard surface="frosted" className="rounded-2xl px-5 py-2">
         <SettingRow icon={<Volume2 className="size-4" />} title={t('sound')} description={t('soundDescription')}>
           <Switch
             label=""
@@ -160,9 +160,9 @@ export default function SettingsPage({ onLogout }) {
             color="#2563eb"
           />
         </SettingRow>
-      </section>
+      </GlassCard>
 
-      <section className="panel rounded-2xl p-5">
+      <GlassCard surface="frosted" className="rounded-2xl p-5">
         <div className="flex items-center gap-4">
           <button
             type="button"
@@ -259,7 +259,7 @@ export default function SettingsPage({ onLogout }) {
             </span>
           </div>
         )}
-      </section>
+      </GlassCard>
     </div>
   );
 }

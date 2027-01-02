@@ -112,7 +112,7 @@ export default function Lobby({ connected, reconnecting, error, onCreateRoom, on
       <GameModeSelector value={gameMode} onChange={chooseMode} />
 
       <section className="grid gap-4 lg:grid-cols-2">
-        <div className="panel flex flex-col justify-between gap-6 rounded-2xl p-5 sm:p-6">
+        <GlassCard surface="frosted" className="flex flex-col justify-between gap-6 rounded-2xl p-5 sm:p-6">
           <div>
             <div className="mb-4 flex items-center justify-between gap-3">
               <div className="flex size-10 items-center justify-center rounded-xl border border-[#7fb3ff]/25 bg-[#0c1b33] text-[#9ecbff]">
@@ -139,9 +139,10 @@ export default function Lobby({ connected, reconnecting, error, onCreateRoom, on
           >
             {busy ? t('loading') : t('createRoom')}
           </GlassButton>
-        </div>
+        </GlassCard>
 
-        <form className="panel flex flex-col justify-between gap-6 rounded-2xl p-5 sm:p-6" onSubmit={handleJoin}>
+        <form className="contents" onSubmit={handleJoin}>
+          <GlassCard surface="frosted" className="flex flex-col justify-between gap-6 rounded-2xl p-5 sm:p-6">
           <div>
             <div className="mb-4 flex size-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-[#c9d8ee]">
               <Users className="size-5" />
@@ -176,11 +177,12 @@ export default function Lobby({ connected, reconnecting, error, onCreateRoom, on
               {t('joinRoom')}
             </GlassButton>
           </div>
+          </GlassCard>
         </form>
       </section>
 
       {user.isGuest ? (
-        <section className="panel rounded-2xl p-5 sm:p-6">
+        <GlassCard surface="frosted" className="rounded-2xl p-5 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h2 className="text-sm font-semibold text-[#eef4fc]">{t('guestHistory')}</h2>
@@ -234,9 +236,9 @@ export default function Lobby({ connected, reconnecting, error, onCreateRoom, on
               {t('guestHistoryEmpty')}
             </p>
           )}
-        </section>
+        </GlassCard>
       ) : (
-        <section className="panel flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <GlassCard surface="frosted" className="flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
             <h2 className="text-sm font-semibold text-[#eef4fc]">{t('friends')}</h2>
             <p className="mt-1 text-sm text-[#8ea3bf]">{t('noFriendsHint')}</p>
@@ -255,7 +257,7 @@ export default function Lobby({ connected, reconnecting, error, onCreateRoom, on
               @{user.username}
             </GlassButton>
           </div>
-        </section>
+        </GlassCard>
       )}
     </div>
   );

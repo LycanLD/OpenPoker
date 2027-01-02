@@ -31,7 +31,7 @@ function SeatCard({ seat, isSelf }) {
   const result = seat.result;
   return (
     <div
-      className={`relative flex w-32 flex-col items-center gap-1.5 rounded-xl border bg-[#071120]/92 px-2 py-2 shadow-[0_10px_30px_rgba(0,0,0,.4)] backdrop-blur sm:w-40 ${
+      className={`relative flex w-32 flex-col items-center gap-1.5 rounded-xl border bg-[#071120]/72 px-2 py-2 shadow-[0_10px_30px_rgba(0,0,0,.4)] backdrop-blur sm:w-40 ${
         seat.isWinner ? 'border-amber-300/75 ring-1 ring-amber-300/35' : 'border-white/10'
       } ${!seat.inHand ? 'opacity-60' : ''}`}
     >

@@ -30,7 +30,7 @@ function TienLenSeat({ seat, isSelf, isTurn, passed, passedSeatIndices }) {
   const count = seat.cardCount ?? 0;
   return (
     <div
-      className={`relative flex w-24 flex-col items-center gap-1 rounded-xl border bg-[#071120]/92 px-2 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,.4)] backdrop-blur sm:w-32 ${
+      className={`relative flex w-24 flex-col items-center gap-1 rounded-xl border bg-[#071120]/72 px-2 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,.4)] backdrop-blur sm:w-32 ${
         isTurn
           ? 'border-sky-400/70 ring-1 ring-sky-400/30'
           : seat.isWinner

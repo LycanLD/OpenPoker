@@ -74,7 +74,7 @@ function SeatCard({
       <button
         type="button"
         onClick={() => onReveal(`reveal:${seat.id}`)}
-        className="group flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 transition hover:bg-white/[0.04]"
+        className="group flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/[0.04] px-2 py-1.5 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-sky-300/40 hover:bg-sky-400/10"
         aria-label={`${t('xidachReveal')} ${seat.name}`}
       >
         <div className="relative h-12 w-10 transition-transform duration-150 group-hover:-translate-y-0.5">
@@ -114,7 +114,7 @@ function SeatCard({
 
   return (
     <div
-      className={`relative flex w-28 flex-col items-center gap-1.5 rounded-xl border bg-[#071120]/92 px-2 py-2 shadow-[0_10px_30px_rgba(0,0,0,.4)] backdrop-blur transition sm:w-36 ${
+      className={`relative flex w-28 flex-col items-center gap-1.5 rounded-xl border bg-[#071120]/72 px-2 py-2 shadow-[0_10px_30px_rgba(0,0,0,.4)] backdrop-blur transition sm:w-36 ${
         seat.isWinner
           ? 'border-[#60a5fa]/75 ring-1 ring-[#60a5fa]/35'
           : isActive && stage === 'PLAYING'
@@ -343,8 +343,9 @@ export default function XidachTable({
             {valid.canRevealSelf && (
               <GlassButton
                 size="lg"
+                surface="liquid"
                 material="tinted"
-                className="w-full bg-[#1e40af] text-white"
+                className="w-full max-w-sm rounded-2xl border border-sky-300/30 bg-sky-400/20 text-sky-50 shadow-[0_12px_34px_rgba(56,189,248,.22)] backdrop-blur-xl"
                 icon={<Eye className="size-4" />}
                 iconPosition="start"
                 disabled={actionPending}

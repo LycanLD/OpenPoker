@@ -108,7 +108,7 @@ export default function ActionBar({ gameState, mySeat, serverOffsetMs, actionPen
                   type="button"
                   disabled={controlsDisabled}
                   onClick={() => setRaiseAmount(value)}
-                  className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-1 text-[11px] font-medium text-[#c9d8ee] transition hover:bg-white/[0.07] disabled:opacity-40"
+                  className="rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#c9d8ee] backdrop-blur-md transition hover:border-white/20 hover:bg-white/[0.09] disabled:opacity-40"
                 >
                   {label}
                 </button>

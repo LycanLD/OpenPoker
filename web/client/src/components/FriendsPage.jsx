@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Search, UserMinus, UserPlus, X } from 'lucide-react';
-import { GlassButton } from '@/components/liquid-glass';
+import { GlassButton, GlassCard } from '@/components/liquid-glass';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { useSettings } from '../context/SettingsContext';
 import {
@@ -22,7 +22,7 @@ function Avatar({ user }) {
 
 function PersonRow({ user, children }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+    <GlassCard surface="frosted" className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5">
       <div className="flex min-w-0 items-center gap-3">
         {user.avatarUrl ? (
           <img src={user.avatarUrl} alt="" className="size-9 shrink-0 rounded-full border border-white/10 object-cover" />
@@ -35,7 +35,7 @@ function PersonRow({ user, children }) {
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">{children}</div>
-    </div>
+    </GlassCard>
   );
 }
 
@@ -152,7 +152,7 @@ export default function FriendsPage() {
         </div>
       )}
 
-      <section className="panel rounded-2xl p-5">
+      <GlassCard surface="frosted" className="rounded-2xl p-5">
         <h2 className="text-sm font-semibold text-[#eef4fc]">{t('searchPlayers')}</h2>
         <div className="mt-3 max-w-xl">
           <GlassInput
@@ -199,10 +199,10 @@ export default function FriendsPage() {
             );
           })}
         </div>
-      </section>
+      </GlassCard>
 
       <section className="grid gap-4 lg:grid-cols-2">
-        <div className="panel rounded-2xl p-5">
+        <GlassCard surface="frosted" className="rounded-2xl p-5">
           <h2 className="text-sm font-semibold text-[#eef4fc]">{t('friendRequests')}</h2>
           <div className="mt-3 flex flex-col gap-2">
             {incoming.length === 0 && <p className="text-sm text-[#8ea3bf]">{t('incomingEmpty')}</p>}
@@ -246,9 +246,9 @@ export default function FriendsPage() {
               </div>
             </>
           )}
-        </div>
+        </GlassCard>
 
-        <div className="panel rounded-2xl p-5">
+        <GlassCard surface="frosted" className="rounded-2xl p-5">
           <h2 className="text-sm font-semibold text-[#eef4fc]">{t('friendsList')}</h2>
           <div className="mt-3 flex flex-col gap-2">
             {loading && <p className="text-sm text-[#8ea3bf]">{t('loading')}</p>}
@@ -269,7 +269,7 @@ export default function FriendsPage() {
               </PersonRow>
             ))}
           </div>
-        </div>
+        </GlassCard>
       </section>
     </div>
   );

@@ -45,22 +45,26 @@ export default function TopBar({
   return (
     <header className="flex w-full shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#060b16]/85 px-2.5 py-2.5 backdrop-blur-xl sm:gap-3 sm:px-5">
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-        <button
-          type="button"
+        <GlassButton
+          size="md"
+          surface="liquid"
           onClick={handleCopyCode}
           title={t('copyCode')}
-          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 transition hover:bg-white/[0.06] sm:gap-2 sm:px-3"
+          className="h-10! shrink-0 gap-1.5! rounded-xl px-2.5! text-xs! sm:gap-2! sm:px-3!"
+          icon={
+            copied ? (
+              <Check className="size-3.5 text-[#7dd3fc]" />
+            ) : (
+              <Copy className="size-3.5 text-[#8ea3bf]" />
+            )
+          }
+          iconPosition="end"
         >
-          <span className="hidden text-[11px] text-[#8ea3bf] sm:inline">{t('room')}</span>
+          <span className="hidden text-[11px] font-normal text-[#8ea3bf] sm:inline">{t('room')}</span>
           <span className="font-mono text-xs font-semibold tracking-[0.12em] text-[#9ecbff] sm:text-sm sm:tracking-[0.18em]">
             {gameState.roomCode}
           </span>
-          {copied ? (
-            <Check className="size-3.5 text-[#7dd3fc]" />
-          ) : (
-            <Copy className="size-3.5 text-[#8ea3bf]" />
-          )}
-        </button>
+        </GlassButton>
 
         <div className="hidden items-center gap-2 text-xs text-[#8ea3bf] md:flex">
           {isHoldem ? (

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LogIn, Spade, UserPlus, UserRound } from 'lucide-react';
-import { GlassButton, GlassTabs } from '@/components/liquid-glass';
+import { GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { useSettings } from '../context/SettingsContext';
 import { translateApiError } from '../lib/format';
@@ -81,7 +81,7 @@ export default function AuthPage({ login, register, completeAuthentication, prep
           <p className="mt-1.5 text-sm text-[#a8b7cd]">{t('tagline')}</p>
         </header>
 
-        <div className="rounded-[26px] border border-white/10 bg-[#08101d]/78 p-5 shadow-[0_30px_80px_rgba(0,0,0,.5)] backdrop-blur-xl sm:p-7">
+        <GlassCard surface="liquid" className="rounded-[26px] p-5 sm:p-7">
           <div className="mb-6 flex justify-center">
             <GlassTabs
               aria-label={isRegister ? t('register') : t('login')}
@@ -263,7 +263,7 @@ export default function AuthPage({ login, register, completeAuthentication, prep
               ]}
             />
           </div>
-        </div>
+        </GlassCard>
       </section>
     </main>
   );
