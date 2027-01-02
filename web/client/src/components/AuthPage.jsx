@@ -73,6 +73,19 @@ export default function AuthPage({ login, register, completeAuthentication, prep
       />
 
       <section className="w-full max-w-[420px]">
+        <div className="mb-4 flex justify-end">
+          <GlassTabs
+            aria-label={t('language')}
+            surface="liquid"
+            size="md"
+            value={language}
+            onValueChange={setLanguage}
+            options={[
+              { value: 'vi', label: t('vietnamese') },
+              { value: 'en', label: t('english') },
+            ]}
+          />
+        </div>
         <header className="mb-7 text-center">
           <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl border border-[#7fb3ff]/35 bg-[#0a1628]/80 text-[#a8c9ff] shadow-[inset_0_1px_0_rgba(255,255,255,.1)] backdrop-blur">
             <Spade className="size-6" strokeWidth={1.8} />
@@ -222,49 +235,44 @@ export default function AuthPage({ login, register, completeAuthentication, prep
             </GlassButton>
           </form>
 
-          <div className="my-5 flex items-center gap-3">
-            <span className="h-px flex-1 bg-white/10" />
-            <span className="text-[11px] uppercase tracking-[0.16em] text-[#6f819a]">{t('or')}</span>
-            <span className="h-px flex-1 bg-white/10" />
-          </div>
+          {!isRegister && (
+            <>
+              <div className="my-5 flex items-center gap-3">
+                <span className="h-px flex-1 bg-white/10" />
+                <span className="text-[11px] uppercase tracking-[0.16em] text-[#6f819a]">{t('or')}</span>
+                <span className="h-px flex-1 bg-white/10" />
+              </div>
 
-          <GlassButton
-            size="lg"
-            className="w-full"
-            icon={<UserRound className="size-4" />}
-            iconPosition="start"
-            onClick={(event) => {
-              const guest = prepareGuest();
-              if (!runSweep(event.currentTarget, Promise.resolve(), () => completeGuestLogin(guest))) {
-                completeGuestLogin(guest);
-              }
-            }}
-          >
-            {t('playAsGuest')}
-          </GlassButton>
-          <p className="mt-2 text-center text-[11px] leading-relaxed text-[#71829a]">{t('guestNote')}</p>
+              <GlassButton
+                size="lg"
+                className="w-full"
+                icon={<UserRound className="size-4" />}
+                iconPosition="start"
+                onClick={(event) => {
+                  const guest = prepareGuest();
+                  if (!runSweep(event.currentTarget, Promise.resolve(), () => completeGuestLogin(guest))) {
+                    completeGuestLogin(guest);
+                  }
+                }}
+              >
+                {t('playAsGuest')}
+              </GlassButton>
+              <p className="mt-2 text-center text-[11px] leading-relaxed text-[#71829a]">{t('guestNote')}</p>
+            </>
+          )}
 
           <div className="mt-5 flex items-center justify-between gap-3 text-xs text-[#74859c]">
             <span>{t('playMoneyOnly')}</span>
-            <div className="flex shrink-0 items-center gap-3">
-              <button
-                type="button"
-                className="text-[#9fb0c8] transition hover:text-white"
-                onClick={() => setLanguage(language === 'vi' ? 'en' : 'vi')}
-              >
-                {language === 'vi' ? 'English' : 'Tiếng Việt'}
-              </button>
-              <button
-                type="button"
-                className="text-[#c8d7ea] underline decoration-white/20 underline-offset-4 transition hover:text-white"
-                onClick={() => {
-                  setMode(isRegister ? 'login' : 'register');
-                  setError('');
-                }}
-              >
-                {isRegister ? t('haveAccount') : t('noAccount')}
-              </button>
-            </div>
+            <button
+              type="button"
+              className="shrink-0 text-[#c8d7ea] underline decoration-white/20 underline-offset-4 transition hover:text-white"
+              onClick={() => {
+                setMode(isRegister ? 'login' : 'register');
+                setError('');
+              }}
+            >
+              {isRegister ? t('haveAccount') : t('noAccount')}
+            </button>
           </div>
         </div>
       </section>
