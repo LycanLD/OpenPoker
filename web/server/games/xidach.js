@@ -117,6 +117,11 @@ function currentDealer(game) {
   return game.dealerSeatIndex !== null ? game.seats[game.dealerSeatIndex] : null;
 }
 
+function isSpecialHand(cards = []) {
+  const kind = evaluateHand(cards).kind;
+  return kind === 'xibang' || kind === 'xidach';
+}
+
 function beginReveal(game) {
   const dealer = currentDealer(game);
   if (!dealer || !dealer.inHand) {
@@ -127,7 +132,7 @@ function beginReveal(game) {
   game.stage = STAGES.REVEAL;
   game.currentTurnSeatIndex = game.dealerSeatIndex;
   for (const p of getSeatedPlayers(game)) {
-    p.revealed = false;
+    p.revealed = Boolean(p.inHand && isSpecialHand(p.holeCards));
   }
   dealer.lastAction = 'Lật bài';
 }
@@ -297,13 +302,20 @@ function startNewHand(game, rng = secureRandom) {
     p.lastAction = `Cược ${bet}`;
   }
 
+  let dealerSpecial = false;
   for (const p of game.seats) {
     if (!p || !p.inHand) continue;
     const hand = evaluateHand(p.holeCards);
     if (hand.kind === 'xibang' || hand.kind === 'xidach') {
       p.xdStatus = 'done';
+      p.revealed = true;
       p.lastAction = hand.label;
+      if (p.seatIndex === game.dealerSeatIndex) dealerSpecial = true;
     }
+  }
+  if (dealerSpecial) {
+    finishHand(game);
+    return { ok: true };
   }
 
   const firstSeat = findActiveFrom(game, game.dealerSeatIndex, true);
