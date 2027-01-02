@@ -126,20 +126,16 @@ export default function PlayingCard({
         </div>
         <div className="card-face card-face-front bg-[#f7f4ec] border border-black/15 shadow-[0_6px_16px_rgba(0,0,0,.45)]">
           {hasCard ? (
-            <div className="relative flex h-full w-full flex-col justify-between p-1">
-              <div className={`flex flex-col items-start font-bold leading-none ${color}`}>
-                <span>{rank}</span>
-                <span className="text-[0.78em] leading-none">{meta.symbol}</span>
-              </div>
+            <div className="relative h-full w-full">
+              <span className={`absolute left-1 top-1 font-bold leading-none ${color}`}>{rank}</span>
               <div className={`pointer-events-none absolute inset-0 flex items-center justify-center ${color}`}>
                 <span className={size === 'xs' ? 'text-base' : size === 'sm' ? 'text-xl' : 'text-2xl sm:text-3xl'}>
                   {meta.symbol}
                 </span>
               </div>
-              <div className={`flex rotate-180 flex-col items-end font-bold leading-none ${color}`}>
-                <span>{rank}</span>
-                <span className="text-[0.78em] leading-none">{meta.symbol}</span>
-              </div>
+              <span className={`absolute bottom-1 right-1 rotate-180 font-bold leading-none ${color}`}>
+                {rank}
+              </span>
             </div>
           ) : null}
         </div>
