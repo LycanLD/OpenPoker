@@ -189,9 +189,7 @@ export default function SettingsPage({ onLogout }) {
           </div>
         </div>
 
-        {user.isGuest ? (
-          <p className="mt-4 text-xs leading-relaxed text-[#7c92af]">{t('guestNote')}</p>
-        ) : (
+        {!user.isGuest && (
           <form className="mt-5 flex flex-col gap-3" onSubmit={saveProfile}>
             <input
               ref={avatarInputRef}

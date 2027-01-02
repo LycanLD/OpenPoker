@@ -24,6 +24,7 @@ export default function TopBar({
 }) {
   const { t } = useSettings();
   const leaveTriggerRef = useRef(null);
+  const leaveConfirmRef = useRef(null);
   const [copied, setCopied] = useState(false);
 
   const seatedCount = gameState.seats.filter(Boolean).length;
@@ -132,8 +133,11 @@ export default function TopBar({
               <GlassDialogClose>{t('cancel')}</GlassDialogClose>
               <GlassDialogClose
                 variant="solid"
+                onClick={(event) => {
+                  leaveConfirmRef.current = event.currentTarget;
+                }}
                 action={() => {
-                  onLeaveRoom?.(leaveTriggerRef.current || document.activeElement);
+                  onLeaveRoom?.(leaveConfirmRef.current || leaveTriggerRef.current || document.activeElement);
                 }}
               >
                 {t('leaveRoom')}

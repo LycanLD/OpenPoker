@@ -73,19 +73,6 @@ export default function AuthPage({ login, register, completeAuthentication, prep
       />
 
       <section className="w-full max-w-[420px]">
-        <div className="mb-4 flex justify-end">
-          <GlassTabs
-            aria-label={t('language')}
-            surface="liquid"
-            size="md"
-            value={language}
-            onValueChange={setLanguage}
-            options={[
-              { value: 'vi', label: t('vietnamese') },
-              { value: 'en', label: t('english') },
-            ]}
-          />
-        </div>
         <header className="mb-7 text-center">
           <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl border border-[#7fb3ff]/35 bg-[#0a1628]/80 text-[#a8c9ff] shadow-[inset_0_1px_0_rgba(255,255,255,.1)] backdrop-blur">
             <Spade className="size-6" strokeWidth={1.8} />
@@ -257,22 +244,22 @@ export default function AuthPage({ login, register, completeAuthentication, prep
               >
                 {t('playAsGuest')}
               </GlassButton>
-              <p className="mt-2 text-center text-[11px] leading-relaxed text-[#71829a]">{t('guestNote')}</p>
             </>
           )}
 
           <div className="mt-5 flex items-center justify-between gap-3 text-xs text-[#74859c]">
             <span>{t('playMoneyOnly')}</span>
-            <button
-              type="button"
-              className="shrink-0 text-[#c8d7ea] underline decoration-white/20 underline-offset-4 transition hover:text-white"
-              onClick={() => {
-                setMode(isRegister ? 'login' : 'register');
-                setError('');
-              }}
-            >
-              {isRegister ? t('haveAccount') : t('noAccount')}
-            </button>
+            <GlassTabs
+              aria-label={t('language')}
+              surface="liquid"
+              size="sm"
+              value={language}
+              onValueChange={setLanguage}
+              options={[
+                { value: 'vi', label: t('vietnamese') },
+                { value: 'en', label: t('english') },
+              ]}
+            />
           </div>
         </div>
       </section>
