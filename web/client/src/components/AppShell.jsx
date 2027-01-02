@@ -4,6 +4,7 @@ import { GlassButton } from '@/components/liquid-glass';
 import { GlassTabBar } from '@/components/liquid-glass/glass-tab-bar';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
+import loginBg from '../assets/login-bg.jpg';
 
 export default function AppShell({ view, onViewChange, onLogout, showFriends = true, children }) {
   const { user, prepareLogout, completeLogout } = useAuth();
@@ -18,13 +19,18 @@ export default function AppShell({ view, onViewChange, onLogout, showFriends = t
   ];
 
   return (
-    <div className="relative flex min-h-dvh flex-col bg-[#060b16]">
+    <div className="relative isolate flex min-h-dvh flex-col bg-[#060b16]">
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 -z-20 bg-cover"
+        style={{ backgroundImage: `url(${loginBg})`, backgroundPosition: '60% center' }}
+      />
       <div
         aria-hidden
         className="pointer-events-none fixed inset-0 -z-10"
         style={{
           background:
-            'radial-gradient(ellipse 65% 40% at 50% -5%, rgba(59, 130, 246, .18), transparent 65%), linear-gradient(180deg, #060b16 0%, #081326 100%)',
+            'linear-gradient(180deg, rgba(4,9,18,.42) 0%, rgba(5,11,22,.68) 52%, rgba(4,9,18,.92) 100%)',
         }}
       />
 

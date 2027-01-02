@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Coins, Flame, Hand, ShieldAlert } from 'lucide-react';
 import { GlassButton } from '@/components/liquid-glass';
+import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider';
 import { useSettings } from '../context/SettingsContext';
 import { formatNumber } from '../lib/format';
 import { playSound } from '../lib/sound';
@@ -115,17 +116,20 @@ export default function ActionBar({ gameState, mySeat, serverOffsetMs, actionPen
               ))}
             </div>
 
-            <div className="flex min-w-[180px] flex-1 items-center gap-2.5">
-              <input
-                type="range"
-                className="raise-slider flex-1"
-                disabled={controlsDisabled}
-                min={valid.minRaiseTo}
-                max={valid.maxRaiseTo}
-                step={Math.min(5, Math.max(1, valid.maxRaiseTo - valid.minRaiseTo))}
-                value={raiseAmount}
-                onChange={(event) => setRaiseAmount(Number(event.target.value))}
-              />
+            <div className="flex min-w-[200px] flex-1 items-center gap-2.5">
+              <div className={`min-w-0 flex-1 ${controlsDisabled ? 'pointer-events-none opacity-50' : ''}`}>
+                <RangeSlider
+                  value={raiseAmount}
+                  onChange={(next) => setRaiseAmount(Number(next))}
+                  min={valid.minRaiseTo}
+                  max={valid.maxRaiseTo}
+                  step={Math.min(5, Math.max(1, valid.maxRaiseTo - valid.minRaiseTo))}
+                  label=""
+                  showValue={false}
+                  size="sm"
+                  color="#60a5fa"
+                />
+              </div>
               <span className="min-w-[64px] text-right font-mono text-sm font-semibold text-[#cfe4ff]">
                 {formatNumber(raiseAmount, language)}
               </span>
