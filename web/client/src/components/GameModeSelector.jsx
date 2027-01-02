@@ -46,7 +46,7 @@ function ModeVisual({ mode }) {
         {[0, 1].map((slot) => (
           <div
             key={slot}
-            className="h-11 w-8 rounded-[4px] border border-dashed border-white/15 bg-black/10"
+            className="mode-slot h-11 w-8 rounded-[4px] border border-dashed border-white/15 bg-black/10"
           />
         ))}
       </div>
@@ -61,6 +61,9 @@ function ModeVisual({ mode }) {
         </div>
         <div className="mode-xd-card-b absolute left-[27px] top-0 origin-bottom-left rotate-[7deg] drop-shadow-[0_5px_10px_rgba(0,0,0,.35)]">
           <PlayingCard card="Kh" size="sm" />
+        </div>
+        <div className="mode-xd-drawn absolute left-[52px] top-1 drop-shadow-[0_5px_10px_rgba(0,0,0,.35)]">
+          <PlayingCard card="Qc" size="sm" />
         </div>
 
         <div className="absolute right-0 top-0 h-[82px] w-[62px] rotate-[14deg]">
@@ -87,8 +90,7 @@ function ModeVisual({ mode }) {
               style={{
                 '--fan-x': `${offset}px`,
                 '--fan-r': `${angle}deg`,
-                '--fan-x-wide': `${offset * 1.4}px`,
-                '--fan-r-wide': `${angle * 1.25}deg`,
+                '--i': index,
                 transform: `translateX(calc(-50% + ${offset}px)) rotate(${angle}deg)`,
               }}
             >
