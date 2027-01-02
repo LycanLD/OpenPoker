@@ -84,7 +84,7 @@ export default function CommunityBoard({ gameState, serverOffsetMs }) {
             return (
               <div
                 key={`empty-${slotIdx}`}
-                className="h-[68px] w-12 rounded-lg border border-dashed border-white/10 bg-black/10 sm:h-20 sm:w-14"
+                className="h-[68px] w-12 rounded-[6px] border border-dashed border-white/10 bg-black/10 sm:h-20 sm:w-14"
               />
             );
           })}

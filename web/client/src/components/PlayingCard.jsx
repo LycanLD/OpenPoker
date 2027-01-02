@@ -10,10 +10,10 @@ const SUIT_META = {
 };
 
 const SIZE_CLASSES = {
-  xs: 'w-8 h-11 text-[10px] rounded-[9px]',
-  sm: 'w-10 h-14 text-xs rounded-[10px]',
-  md: 'w-12 h-[68px] sm:w-14 sm:h-20 text-sm rounded-[12px]',
-  lg: 'w-14 h-20 sm:w-16 sm:h-[92px] text-base rounded-[14px]',
+  xs: 'w-8 h-11 text-[10px] rounded-[4px]',
+  sm: 'w-10 h-14 text-xs rounded-[5px]',
+  md: 'w-12 h-[68px] sm:w-14 sm:h-20 text-sm rounded-[6px]',
+  lg: 'w-14 h-20 sm:w-16 sm:h-[92px] text-base rounded-[7px]',
 };
 
 const RANK_LABELS = {

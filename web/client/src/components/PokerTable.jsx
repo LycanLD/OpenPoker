@@ -99,16 +99,16 @@ export default function PokerTable({
         <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_65%_50%_at_50%_45%,rgba(59,130,246,.2),transparent_70%)]" />
 
         <div className="relative hidden h-[540px] w-full max-w-5xl items-center justify-center md:flex lg:h-[600px]">
-          <div className="poker-rail flex h-[74%] w-[82%] items-center justify-center rounded-[180px] p-3.5 lg:p-4">
-            <div className="poker-felt relative flex h-full w-full items-center justify-center rounded-[164px]">
-              <div className="pointer-events-none absolute inset-4 rounded-[148px] border border-white/[0.06]" />
+          <div className="poker-rail flex h-[74%] w-[82%] items-center justify-center rounded-[48px] p-3.5 lg:p-4">
+            <div className="poker-felt relative flex h-full w-full items-center justify-center rounded-[40px]">
+              <div className="pointer-events-none absolute inset-4 rounded-[32px] border border-white/[0.06]" />
               <div
                 data-deck-origin
                 aria-hidden
                 className="absolute left-1/2 top-5 flex -translate-x-1/2 flex-col items-center"
               >
-                <div className="card-back-pattern h-11 w-8 rounded-md border border-white/70 shadow-[0_8px_18px_rgba(0,0,0,.45)]" />
-                <div className="card-back-pattern -mt-10 h-11 w-8 translate-x-1 rounded-md border border-white/50 opacity-70" />
+                <div className="card-back-pattern h-11 w-8 rounded-[5px] border border-white/70 shadow-[0_8px_18px_rgba(0,0,0,.45)]" />
+                <div className="card-back-pattern -mt-10 h-11 w-8 translate-x-1 rounded-[5px] border border-white/50 opacity-70" />
               </div>
               <CommunityBoard gameState={gameState} serverOffsetMs={serverOffsetMs} />
             </div>
@@ -129,12 +129,12 @@ export default function PokerTable({
             {topMobileSeats.map((seat) => renderSeat(seat, true))}
           </div>
 
-          <div className="poker-rail w-full max-w-md rounded-[44px] p-2">
-            <div className="poker-felt relative flex w-full flex-col items-center justify-center rounded-[36px] px-2 py-5">
+          <div className="poker-rail w-full max-w-md rounded-[22px] p-2">
+            <div className="poker-felt relative flex w-full flex-col items-center justify-center rounded-[16px] px-2 py-5">
               <div
                 data-deck-origin
                 aria-hidden
-                className="absolute right-4 top-3 h-9 w-6 rounded-md border border-white/60 card-back-pattern"
+                className="absolute right-4 top-3 h-9 w-6 rounded-[5px] border border-white/60 card-back-pattern"
               />
               <CommunityBoard gameState={gameState} serverOffsetMs={serverOffsetMs} />
             </div>
