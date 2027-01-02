@@ -7,6 +7,7 @@ export function runSweep(control, work, change, from = 'center') {
   if (!(control instanceof Element)) return false;
   return sweepPage({
     ...sweepFrom(control, from),
+    under: null,
     colors: SWEEP.colors,
     work,
     change: () => flushSync(change),

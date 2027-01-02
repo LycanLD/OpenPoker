@@ -53,6 +53,7 @@ export function usePokerSocket(userId, isGuest = false, guestName = '', deferRoo
   const reconnectTimerRef = useRef(null);
   const reconnectAttemptRef = useRef(0);
   const pendingRoomStateRef = useRef(null);
+  const stateGatedRef = useRef(false);
 
   const [connected, setConnected] = useState(false);
   const [reconnecting, setReconnecting] = useState(Boolean(sessionRef.current));
@@ -73,6 +74,7 @@ export function usePokerSocket(userId, isGuest = false, guestName = '', deferRoo
   const activateRoomState = useCallback(() => {
     const state = pendingRoomStateRef.current;
     pendingRoomStateRef.current = null;
+    stateGatedRef.current = false;
     if (state) syncState(state);
   }, [syncState]);
 
@@ -165,6 +167,10 @@ export function usePokerSocket(userId, isGuest = false, guestName = '', deferRoo
         }
 
         if (message.event === 'game_state') {
+          if (stateGatedRef.current) {
+            pendingRoomStateRef.current = message.data;
+            return;
+          }
           syncState(message.data);
           return;
         }
@@ -226,6 +232,7 @@ export function usePokerSocket(userId, isGuest = false, guestName = '', deferRoo
   const createRoom = useCallback(
     async (playerName) => {
       setError('');
+      if (deferRoomState) stateGatedRef.current = true;
       const res = await request('create_room', { playerName });
       if (res && res.ok) {
         const session = {
@@ -238,16 +245,18 @@ export function usePokerSocket(userId, isGuest = false, guestName = '', deferRoo
         if (deferRoomState) pendingRoomStateRef.current = res.state;
         else syncState(res.state);
       } else {
+        if (deferRoomState) stateGatedRef.current = false;
         setError(res?.error || 'Không thể tạo phòng.');
       }
       return res || { ok: false };
     },
-    [request, syncState, userId]
+    [deferRoomState, request, syncState, userId]
   );
 
   const joinRoom = useCallback(
     async (roomCode, playerName) => {
       setError('');
+      if (deferRoomState) stateGatedRef.current = true;
       const existing = sessionRef.current;
       const normalizedCode = roomCode.trim().toUpperCase();
       const reuseId = existing && existing.roomCode === normalizedCode ? existing.playerId : undefined;
@@ -267,11 +276,12 @@ export function usePokerSocket(userId, isGuest = false, guestName = '', deferRoo
         if (deferRoomState) pendingRoomStateRef.current = res.state;
         else syncState(res.state);
       } else {
+        if (deferRoomState) stateGatedRef.current = false;
         setError(res?.error || 'Không thể tham gia phòng.');
       }
       return res || { ok: false };
     },
-    [request, syncState, userId]
+    [deferRoomState, request, syncState, userId]
   );
 
   const addBot = useCallback(async () => {
@@ -350,6 +360,8 @@ export function usePokerSocket(userId, isGuest = false, guestName = '', deferRoo
     }
     sessionRef.current = null;
     saveSession(userId, null);
+    pendingRoomStateRef.current = null;
+    stateGatedRef.current = false;
     setGameState(null);
     setError('');
   }, [request, userId]);
