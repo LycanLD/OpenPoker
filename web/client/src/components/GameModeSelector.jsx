@@ -38,15 +38,13 @@ function ModeVisual({ mode }) {
   if (mode === 'holdem') {
     return (
       <div className="flex items-center justify-center gap-1">
-        {['As', 'Kd', '7c'].map((card, index) => (
-          <div key={card} className="mode-holdem-card" style={{ '--i': index }}>
-            <PlayingCard card={card} size="xs" />
-          </div>
+        {['As', 'Kd', '7c'].map((card) => (
+          <PlayingCard key={card} card={card} size="xs" />
         ))}
         {[0, 1].map((slot) => (
           <div
             key={slot}
-            className="mode-slot h-11 w-8 rounded-[4px] border border-dashed border-white/15 bg-black/10"
+            className="h-11 w-8 rounded-[4px] border border-dashed border-white/15 bg-black/10"
           />
         ))}
       </div>
@@ -56,18 +54,15 @@ function ModeVisual({ mode }) {
   if (mode === 'xidach') {
     return (
       <div className="relative h-[84px] w-[156px]">
-        <div className="mode-xd-card-a absolute left-0 top-2 origin-bottom-right -rotate-[18deg] drop-shadow-[0_5px_10px_rgba(0,0,0,.35)]">
+        <div className="absolute left-0 top-2 origin-bottom-right -rotate-[18deg] drop-shadow-[0_5px_10px_rgba(0,0,0,.35)]">
           <PlayingCard card="As" size="sm" />
         </div>
-        <div className="mode-xd-card-b absolute left-[27px] top-0 origin-bottom-left rotate-[7deg] drop-shadow-[0_5px_10px_rgba(0,0,0,.35)]">
+        <div className="absolute left-[27px] top-0 origin-bottom-left rotate-[7deg] drop-shadow-[0_5px_10px_rgba(0,0,0,.35)]">
           <PlayingCard card="Kh" size="sm" />
-        </div>
-        <div className="mode-xd-drawn absolute left-[52px] top-1 drop-shadow-[0_5px_10px_rgba(0,0,0,.35)]">
-          <PlayingCard card="Qc" size="sm" />
         </div>
 
         <div className="absolute right-0 top-0 h-[82px] w-[62px] rotate-[14deg]">
-          <div className="mode-xd-draw card-back-pattern absolute left-0 top-[38px] h-[58px] w-[40px] -rotate-[18deg] rounded-[5px] border border-white/80 shadow-[0_5px_12px_rgba(0,0,0,.45)]" />
+          <div className="card-back-pattern absolute left-0 top-[38px] h-[58px] w-[40px] -rotate-[18deg] rounded-[5px] border border-white/80 shadow-[0_5px_12px_rgba(0,0,0,.45)]" />
           <div className="card-back-pattern absolute left-[12px] top-[6px] h-[58px] w-[40px] rotate-[4deg] rounded-[5px] border border-white/55 opacity-80" />
           <div className="card-back-pattern absolute left-[10px] top-[4px] h-[58px] w-[40px] rotate-[2deg] rounded-[5px] border border-white/65 opacity-90" />
           <div className="card-back-pattern absolute left-[8px] top-[2px] h-[58px] w-[40px] rotate-[1deg] rounded-[5px] border border-white/75" />
@@ -86,13 +81,8 @@ function ModeVisual({ mode }) {
           return (
             <div
               key={card}
-              className="mode-bacao-card absolute left-1/2 top-1"
-              style={{
-                '--fan-x': `${offset}px`,
-                '--fan-r': `${angle}deg`,
-                '--i': index,
-                transform: `translateX(calc(-50% + ${offset}px)) rotate(${angle}deg)`,
-              }}
+              className="absolute left-1/2 top-1"
+              style={{ transform: `translateX(calc(-50% + ${offset}px)) rotate(${angle}deg)` }}
             >
               <PlayingCard card={card} size="sm" />
             </div>
@@ -112,12 +102,8 @@ function ModeVisual({ mode }) {
         return (
           <div
             key={card}
-            className="mode-tl-card absolute left-1/2 top-2"
+            className="absolute left-1/2 top-2"
             style={{
-              '--fan-x': `${offset}px`,
-              '--fan-lift': `${lift}px`,
-              '--fan-r': `${angle}deg`,
-              '--i': index,
               transform: `translateX(calc(-50% + ${offset}px)) translateY(-${lift}px) rotate(${angle}deg)`,
             }}
           >
@@ -157,18 +143,9 @@ export default function GameModeSelector({ value, onChange }) {
                 }
               }}
               className={`mode-card group relative flex min-h-[200px] cursor-pointer select-none flex-col overflow-hidden rounded-[24px] border border-white/10 bg-[#0b162a]/75 p-4 text-left outline-none backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-sky-300/70 ${
-                selected ? 'ring-2 ring-sky-300/60' : ''
+                selected ? 'ring-2 ring-white/20' : ''
               }`}
             >
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-0 transition-opacity duration-200"
-                style={{
-                  opacity: selected ? 1 : 0.55,
-                  background: `radial-gradient(110% 75% at 50% 8%, ${mode.accent}${selected ? '2b' : '14'}, transparent 68%)`,
-                }}
-              />
-
               <div className="relative flex items-start justify-between gap-2">
                 <span
                   className="grid size-9 place-items-center rounded-xl border backdrop-blur-md"
@@ -182,7 +159,7 @@ export default function GameModeSelector({ value, onChange }) {
                 </span>
                 {selected && (
                   <span
-                    className="grid size-5 place-items-center rounded-full text-[#06101f] shadow-[0_0_12px_rgba(255,255,255,.18)]"
+                    className="grid size-5 place-items-center rounded-full text-[#06101f]"
                     style={{ backgroundColor: mode.accent }}
                   >
                     <Check className="size-3.5" strokeWidth={3} />
@@ -200,13 +177,6 @@ export default function GameModeSelector({ value, onChange }) {
                 {t(mode.nameKey)}
               </p>
               <p className="relative mt-1 text-[11px] leading-relaxed text-[#9fb0c8]">{t(mode.descKey)}</p>
-              <span
-                aria-hidden
-                className={`pointer-events-none absolute inset-x-4 bottom-0 h-px transition-opacity duration-200 ${
-                  selected ? 'opacity-90' : 'opacity-0 group-hover:opacity-50'
-                }`}
-                style={{ background: `linear-gradient(90deg, transparent, ${mode.accent}, transparent)` }}
-              />
             </GlassCard>
           );
         })}
