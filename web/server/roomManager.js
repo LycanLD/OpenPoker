@@ -334,7 +334,7 @@ function createRoomManager({
       if (currentPlayer.isBot) {
         room.timers.botTimer = setTimeout(() => {
           executeBotTurn(room, currentPlayer.id);
-        }, 900);
+        }, 800 + Math.floor(Math.random() * 1100));
       } else {
         room.turnDeadline = Date.now() + room.turnDurationMs;
         room.timers.turnTimer = setTimeout(() => {

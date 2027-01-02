@@ -93,7 +93,9 @@ function evaluateHand(cards = []) {
 
 function compareHands(a, b) {
   if (a.rankStrength !== b.rankStrength) return a.rankStrength > b.rankStrength ? 1 : -1;
-  if (a.kind === 'normal' || a.kind === 'ngulinh') {
+  if (a.kind === 'ngulinh' && b.kind === 'ngulinh') {
+    if (a.total !== b.total) return a.total < b.total ? 1 : -1;
+  } else if (a.kind === 'normal' && b.kind === 'normal') {
     if (a.total !== b.total) return a.total > b.total ? 1 : -1;
   }
   return 0;
@@ -347,9 +349,12 @@ function applyAction(game, playerId, action) {
 function decideBotAction(game, botId) {
   const valid = getValidActions(game, botId);
   if (!valid) return null;
-  if (valid.total < 16 && valid.canHit) return { action: 'hit' };
-  if (valid.canStand) return { action: 'stand' };
-  return valid.canHit ? { action: 'hit' } : { action: 'stand' };
+  if (valid.total < 16 || !valid.canStand) {
+    return valid.canHit ? { action: 'hit' } : { action: 'stand' };
+  }
+  if (!valid.canHit) return { action: 'stand' };
+  const hitChance = { 16: 0.55, 17: 0.38, 18: 0.24, 19: 0.14, 20: 0.06, 21: 0 }[valid.total] ?? 0.1;
+  return secureRandom() < hitChance ? { action: 'hit' } : { action: 'stand' };
 }
 
 function getTimeoutAction(game, playerId) {
