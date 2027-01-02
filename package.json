@@ -13,7 +13,7 @@
     "db:migrate:local": "wrangler d1 migrations apply openpoker-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply openpoker-db --remote",
     "smoke": "node scripts/smoke.mjs",
-    "build:web": "npm --prefix web/client ci && npm --prefix web/client run build",
+    "build:web": "npm --prefix web/client ci --include=dev && npm --prefix web/client run build",
     "build": "npm run build:web",
     "dev:web": "npm --prefix web/client run dev",
     "test:web": "node --test web/server/tests/*.test.js",
